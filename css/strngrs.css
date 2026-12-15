@@ -91,6 +91,10 @@ input{font:inherit}
 
 /* submit */
 .glow{font-weight:700;font-size:clamp(30px,3.4vw,50px);text-shadow:0 0 10px #ffe27a,0 0 24px #ffd84a99;margin:.1em 0}
+a.glow{color:inherit;text-decoration:none;display:inline-block;min-height:44px;transition:transform .2s var(--ease)}
+a.glow:hover{transform:scale(1.04)}
+a.glow:active{transform:scale(.97)}
+a.glow:focus-visible{outline:2px dashed var(--cream);outline-offset:6px;border-radius:6px}
 .submit h2{font-weight:700;font-size:clamp(30px,3.4vw,50px);margin:0 0 .6em}
 .submit .pill{margin-top:1.6em}
 .film{position:fixed;right:-30px;bottom:-24px;width:clamp(200px,26vw,380px);pointer-events:none;z-index:-1}

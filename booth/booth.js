@@ -35,7 +35,7 @@ function screen(id) {
 }
 function idle(ms) { clearTimeout(idleT); if (ms) idleT = setTimeout(home, ms); }
 function home() {
-  idle(0); clearInterval(jobPoll); guest = null; matchImg = null;
+  idle(0); if (shutterWait) shutterWait(false); clearInterval(jobPoll); guest = null; matchImg = null;
   $('#attractMeta').textContent = `${S.n} photos · find your match · printed for you`;
   $('#offline').hidden = online();
   resetBooth();
@@ -103,7 +103,7 @@ function swapToStage() {
   requestAnimationFrame(() => requestAnimationFrame(() => st.classList.remove('instant')));
   setTimeout(() => { st.style.zIndex = ''; if (!at.classList.contains('on')) resetBooth(); }, 600);
   // fade in the bits around the screen
-  ['#mini', '#stage .logo'].forEach(s => $(s).animate([{ opacity: 0 }, { opacity: 1 }], { duration: 500, delay: 100, fill: 'backwards' }));
+  ['#mini', '#stage .logo', '#controls'].forEach(s => $(s).animate([{ opacity: 0 }, { opacity: 1 }], { duration: 500, delay: 100, fill: 'backwards' }));
 }
 // soft curtain swoosh: filtered noise sweeping up then down
 function swoosh() {
@@ -409,23 +409,32 @@ function rec(on) {
   const tick = () => { const s = Math.floor((Date.now() - t0) / 1000); el.textContent = String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
   tick(); recT = setInterval(tick, 500);
 }
-// the shot pops up as a little print over the camera, then flies into its slot on the mini strip
-async function snapFly(c, slot) {
-  const cam = $('.cam').getBoundingClientRect();
-  const w = Math.min(cam.width * .42, 420), el = document.createElement('div');
-  el.className = 'snap'; el.style.width = w + 'px';
-  const t = document.createElement('canvas'); t.width = 600; t.height = 450; t.getContext('2d').drawImage(c, 0, 0, 600, 450);
-  el.appendChild(t); document.body.appendChild(el);
-  const x0 = cam.left + cam.width / 2 - w / 2, y0 = cam.top + cam.height / 2 - (w * .75 + 44) / 2;
-  el.style.left = x0 + 'px'; el.style.top = y0 + 'px';
-  const tilt = (Math.random() * 6 - 3).toFixed(1);
-  await el.animate([{ transform: 'scale(.6) rotate(0deg)', opacity: 0 }, { transform: `scale(1.04) rotate(${tilt}deg)`, opacity: 1, offset: .7 }, { transform: `scale(1) rotate(${tilt}deg)`, opacity: 1 }], { duration: 420, easing: 'cubic-bezier(.2,.9,.3,1.2)', fill: 'forwards' }).finished;
-  await wait(650);
-  const r = slot.getBoundingClientRect(), sc = r.width / w;
-  await el.animate([{ transform: `scale(1) rotate(${tilt}deg)` }, { transform: `translate(${r.left - x0 - 10 * sc}px, ${r.top - y0 - 10 * sc}px) scale(${sc}) rotate(2deg)`, opacity: .9 }], { duration: 520, easing: 'cubic-bezier(.6,0,.3,1)', fill: 'forwards', composite: 'replace' }).finished;
-  el.remove();
+// the shot pops up over the live view in a black print border (stays ~1.6 s while the next
+// countdown runs on top), then drops into its slot on the mini strip
+let popT = 0;
+function showShot(c, slot) {
+  const pop = $('#shotpop'), pc = pop.firstElementChild;
+  pc.getContext('2d').drawImage(c, 0, 0, pc.width, pc.height);
+  clearTimeout(popT); pop.getAnimations().forEach(a => a.cancel());
+  pop.hidden = false;
+  pop.animate([{ opacity: 0, transform: 'scale(.92)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 140, easing: 'cubic-bezier(.33,1,.68,1)' });
+  popT = setTimeout(() => {
+    pop.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, fill: 'forwards' }).finished.then(() => hideShot(), () => {});
+  }, 1480);
   const m = document.createElement('canvas'); m.width = 300; m.height = 225; m.getContext('2d').drawImage(c, 0, 0, 300, 225);
-  slot.appendChild(m);
+  slot.appendChild(m); m.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 500, delay: 1500, fill: 'backwards' });
+}
+function hideShot() { clearTimeout(popT); const p = $('#shotpop'); p.getAnimations().forEach(a => a.cancel()); p.hidden = true; }
+// the shutter button: the countdown starts only when the guest presses it
+let shutterWait = null;
+function waitShutter() {
+  const ctl = $('#controls'), b = $('#shoot');
+  ctl.classList.remove('busy'); b.disabled = false;
+  idle(90000);
+  return new Promise(res => {
+    shutterWait = ok => { shutterWait = null; b.onclick = null; ctl.classList.add('busy'); b.disabled = true; res(ok); };
+    b.onclick = () => { idle(0); shutterWait(true); };
+  });
 }
 function flash() { const f = $('#flash'); f.classList.add('on'); beep(1700, .06, .3); setTimeout(() => beep(1200, .08, .2), 70); requestAnimationFrame(() => requestAnimationFrame(() => f.classList.remove('on'))); }
 
@@ -443,24 +452,26 @@ async function session(enter) {
   busy = true; keepAwake(); idle(0);
   const mini = $('#mini'); mini.innerHTML = ''; for (let i = 0; i < S.n; i++) mini.appendChild(document.createElement('div'));
   if (enter) await enterBooth(); else screen('stage');
-  rec(true);
   const shots = [], info = $('#shotInfo');
+  hideShot(); info.textContent = '';
   try {
+    if (!(await waitShutter())) return;
+    rec(true);
     for (let i = 0; i < S.n; i++) {
-      info.textContent = i === 0 ? 'get ready ✦' : `photo ${i + 1} of ${S.n}`;
-      await wait(i === 0 ? 1000 : 1100);
       info.textContent = `photo ${i + 1} of ${S.n}`;
       await countdown(+S.secs);
       flash();
       const dev = develop(grab()); shots.push(dev);
-      await snapFly(await dev, mini.children[i]);
-      await wait(250);
+      const slot = mini.children[i];
+      dev.then(c => showShot(c, slot));
+      await wait(450);
     }
+    await shots[S.n - 1]; await wait(900);
     info.textContent = ''; rec(false);
     await finish(await Promise.all(shots));
   } catch (e) {
     console.error(e); toast('something went wrong, please try again'); home();
-  } finally { busy = false; rec(false); }
+  } finally { busy = false; rec(false); hideShot(); }
 }
 
 async function finish(shots) {

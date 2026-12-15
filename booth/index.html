@@ -86,12 +86,19 @@
 <section id="stage" class="screen">
   <div class="logo small">strngrs</div>
   <div class="shootwrap">
+    <div class="camcol">
       <div class="cam">
         <video id="video" autoplay muted playsinline></video>
+        <div class="shotpop" id="shotpop" hidden><canvas width="800" height="600"></canvas></div>
         <div id="count" hidden><span id="num">3</span></div>
         <div class="rec" id="rec"><i></i>REC <span id="recT">00:00</span></div>
         <div id="shotInfo"></div>
       </div>
+      <div class="controls" id="controls">
+        <button class="record" id="shoot" aria-label="Start taking photos"></button>
+        <p class="ready">press when you're ready</p>
+      </div>
+    </div>
     <div class="mini" id="mini"></div>
   </div>
 </section>

@@ -19,32 +19,41 @@
 </head>
 <body>
 <div class="bg"></div>
-<div class="grain" aria-hidden="true"></div>
-<div class="dots" aria-hidden="true"><i style="left:6%;top:12%"></i><i style="left:95%;top:20%;--s:16px"></i><i style="left:3%;top:70%;--s:14px"></i><i style="left:91%;top:84%"></i><i style="left:48%;top:96%;--s:14px"></i></div>
+<div class="film" aria-hidden="true"></div>
 
 <!-- attract: the booth -->
 <section id="attract" class="screen on">
-  <svg class="lights" id="lights" viewBox="0 0 1200 110" preserveAspectRatio="none" aria-hidden="true"></svg>
-  <div class="boothfit" id="boothfit">
-    <div class="booth" id="booth">
-      <div class="sign"><span>strngrs</span><i class="sheen"></i></div>
-      <div class="cab">
-        <div class="bside left">
-          <div class="window"><div class="sample" aria-hidden="true"><i></i><i></i><i></i><i></i><b>strngrs</b></div></div>
-          <div class="slot"></div>
-          <p class="tiny">your strip prints here</p>
+  <div class="lights" id="lights" aria-hidden="true"></div>
+  <div class="scene" id="scene">
+    <div class="bsign"><div class="sign-panel"><span>strngrs</span><i class="sheen"></i></div><div class="sign-posts" aria-hidden="true"><i></i><i></i></div></div>
+    <div class="cabinet">
+      <div class="panel left" aria-hidden="true">
+        <div class="display"><div class="sample"><i></i><i></i><i></i><i></i><b>strngrs</b></div></div>
+        <div class="pickup-slot"></div>
+      </div>
+      <div class="doorway" id="door">
+        <div class="interior" aria-hidden="true">
+          <div class="booth-cam"><div class="cam-screen" id="miniScreen"><video id="peek" autoplay muted playsinline></video></div></div>
         </div>
-        <div class="door" id="door">
-          <div class="interior"><video id="peek" autoplay muted playsinline></video></div>
-          <div class="curtain l"></div><div class="curtain r"></div>
-          <div class="rod"></div>
-          <div class="floor"></div>
-          <button class="pill pulse" id="begin">tap to <b>begin</b> <svg viewBox="0 0 40 20" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M2 10h34M28 3l8 7-8 7"/></svg></button>
-        </div>
-        <div class="bside right">
-          <span class="star sway"></span>
-          <div class="note"><b>somewhere between strangers &amp; something more</b><hr><span id="attractMeta">4 photos · find your match · printed for you</span></div>
-        </div>
+        <div class="curtain-hang" id="hang"><div class="curtain">
+          <svg aria-hidden="true">
+            <filter id="velvet" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+              <feTurbulence type="fractalNoise" baseFrequency="0.017 0.0013" numOctaves="2" seed="7" result="raw"/>
+              <feGaussianBlur in="raw" stdDeviation="2 14" result="folds"/>
+              <feDiffuseLighting in="folds" surfaceScale="22" diffuseConstant="1" lighting-color="#8c1a18" result="lit"><feDistantLight azimuth="185" elevation="44"/></feDiffuseLighting>
+              <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="1" seed="3" result="pile"/>
+              <feColorMatrix in="pile" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .14 0" result="pileA"/>
+              <feComposite in="pileA" in2="lit" operator="over"/>
+            </filter>
+            <rect width="100%" height="100%" filter="url(#velvet)"/>
+          </svg>
+          <button class="begin" id="begin">start</button>
+        </div></div>
+        <div class="floor" aria-hidden="true"></div>
+      </div>
+      <div class="panel right">
+        <span class="star sway" aria-hidden="true"></span>
+        <div class="note-wrap"><div class="tape"></div><div class="note"><p><b>somewhere between strangers &amp; something more.</b></p><p id="attractMeta">4 photos · find your match · printed for you</p></div></div>
       </div>
     </div>
   </div>
@@ -77,14 +86,12 @@
 <section id="stage" class="screen">
   <div class="logo small">strngrs</div>
   <div class="shootwrap">
-    <div class="card stamp camcard">
       <div class="cam">
         <video id="video" autoplay muted playsinline></video>
         <div id="count" hidden><span id="num">3</span></div>
         <div class="rec" id="rec"><i></i>REC <span id="recT">00:00</span></div>
         <div id="shotInfo"></div>
       </div>
-    </div>
     <div class="mini" id="mini"></div>
   </div>
 </section>

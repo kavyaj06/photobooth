@@ -43,46 +43,95 @@ function home() {
 }
 
 /* ---------- the booth scene (attract) ---------- */
-const booth = $('#booth'), door = $('#door');
-function fitBooth() {
-  const k = Math.min((innerHeight - 130) / 780, (innerWidth - 40) / 640, 1.3);
-  $('#boothfit').style.setProperty('--k', Math.max(.4, k).toFixed(3));
-}
+const scene = $('#scene'), door = $('#door'), hang = $('#hang');
 function drawLights() {
-  const n = Math.max(10, Math.round(innerWidth / 70)), svg = $('#lights');
-  let bulbs = '';
-  for (let i = 0; i <= n; i++) {
-    const t = i / n, x = t * 1200, y = 18 + Math.sin(t * Math.PI * 3) ** 2 * 26 + 6;
-    bulbs += `<g class="bulb" style="animation-delay:${(i * 0.37) % 2.6}s"><line x1="${x}" y1="${y - 10}" x2="${x}" y2="${y}" stroke="#2a0507" stroke-width="2"/><ellipse cx="${x}" cy="${y + 7}" rx="5" ry="8"/></g>`;
-  }
-  let d = 'M0,18'; for (let i = 0; i <= 60; i++) { const t = i / 60; d += ` L${t * 1200},${18 + Math.sin(t * Math.PI * 3) ** 2 * 26 - 4}`; }
-  svg.innerHTML = `<path d="${d}" fill="none" stroke="#2a0507" stroke-width="2"/>${bulbs}`;
+  const el = $('#lights'), W = innerWidth, n = Math.max(9, Math.round(W / 64));
+  const y = t => 14 + Math.sin(t * Math.PI * 3) ** 2 * 30;
+  let d = ''; for (let i = 0; i <= 80; i++) { const t = i / 80; d += (i ? ' L' : 'M') + (t * W).toFixed(1) + ',' + y(t).toFixed(1); }
+  el.innerHTML = `<svg viewBox="0 0 ${W} 90" preserveAspectRatio="none"><path d="${d}" fill="none" stroke="#1a120d" stroke-width="1.5"/></svg>` +
+    Array.from({ length: n }, (_, i) => { const t = (i + .5) / n; return `<i class="bulb" style="left:${(t * 100).toFixed(2)}%;top:${(y(t) + 3).toFixed(1)}px;animation-delay:${((i * .37) % 2.6).toFixed(2)}s"></i>`; }).join('');
 }
 function resetBooth() {
-  booth.style.transition = 'none'; booth.style.transform = ''; booth.style.opacity = '';
-  door.classList.remove('open'); booth.classList.remove('entering');
-  void booth.offsetWidth; booth.style.transition = '';
+  scene.getAnimations().forEach(a => a.cancel());
+  $('#lights').getAnimations().forEach(a => a.cancel());
+  $('.film').getAnimations().forEach(a => a.cancel());
+  door.querySelectorAll('.curtain-hang.half').forEach(h => h.remove());
+  hang.style.display = '';
+  const b = $('#begin'); b.getAnimations().forEach(a => a.cancel());
 }
-// curtains part, then we zoom through the door into the camera
+// Start → the curtain sweeps open, we zoom into the booth until its little screen is exactly the real camera screen
 async function enterBooth() {
   resetBooth();
-  booth.classList.add('entering');
   screen('attract'); $('#gear').hidden = true;
-  await wait(450);
-  door.classList.add('open'); beep(520, .25, .05);
-  await wait(1150);
-  const k = parseFloat(getComputedStyle($('#boothfit')).getPropertyValue('--k')) || 1;
-  const br = booth.getBoundingClientRect(), dr = door.getBoundingClientRect();
-  const ox = (dr.left + dr.width / 2 - br.left) / k, oy = (dr.top + dr.height / 2 - br.top) / k;
-  const dx = (innerWidth / 2 - (dr.left + dr.width / 2)) / k, dy = (innerHeight / 2 - (dr.top + dr.height / 2)) / k;
-  const z = Math.max(innerWidth / dr.width, innerHeight / dr.height) * 1.05;
-  booth.style.transformOrigin = `${ox}px ${oy}px`;
-  booth.style.transform = `translate(${dx}px, ${dy}px) scale(${z})`;
-  await wait(750);
-  screen('stage');
-  await wait(450);
+  await wait(500);
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { swapToStage(); return; }
+  $('#begin').animate([{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(.85)' }], { duration: 220, fill: 'forwards' });
+  // split the curtain into two halves that gather to the sides
+  const halves = ['left', 'right'].map(side => {
+    const half = hang.cloneNode(true);
+    half.removeAttribute('id'); half.querySelector('.begin')?.remove(); half.classList.add('half');
+    const f = half.querySelector('filter'), r = half.querySelector('rect[filter]');
+    if (f && r) { f.id = 'velvet-' + side; r.setAttribute('filter', `url(#velvet-${side})`); }
+    half.style.clipPath = side === 'left' ? 'inset(0 50% 0 0)' : 'inset(0 0 0 50%)';
+    half.style.transformOrigin = side === 'left' ? '0% 50%' : '100% 50%';
+    hang.after(half); return half;
+  });
+  hang.style.display = 'none';
+  swoosh();
+  const open = halves.map(h => h.animate([{ transform: 'scaleX(1)' }, { transform: 'scaleX(.3)', offset: .85 }, { transform: 'scaleX(.34)' }],
+    { duration: 900, delay: 140, easing: 'cubic-bezier(.5,0,.25,1)', fill: 'forwards' }));
+  // zoom: the booth's mini screen grows until it sits exactly on the real camera screen
+  const mini = $('#miniScreen').getBoundingClientRect(), sr = scene.getBoundingClientRect(), cam = $('.cam').getBoundingClientRect();
+  const fx = mini.left + mini.width / 2, fy = mini.top + mini.height / 2, tx = cam.left + cam.width / 2, ty = cam.top + cam.height / 2;
+  const k = cam.height / mini.height;
+  scene.style.transformOrigin = `${fx - sr.left}px ${fy - sr.top}px`;
+  const zoom = scene.animate([
+    { transform: 'translate(0,0) scale(1)', filter: 'sepia(.18) saturate(.88) contrast(1.04)' },
+    { transform: `translate(${(tx - fx) * .25}px, ${(ty - fy) * .25}px) scale(1.25)`, offset: .3 },
+    { transform: `translate(${tx - fx}px, ${ty - fy}px) scale(${k})`, filter: 'sepia(0) saturate(1) contrast(1)' },
+  ], { duration: 1500, delay: 900, easing: 'cubic-bezier(.6,0,.35,1)', fill: 'forwards' });
+  $('#lights').animate([{ opacity: 1 }, { opacity: 0 }], { duration: 700, delay: 600, fill: 'forwards' });
+  await Promise.all([zoom.finished, ...open.map(a => a.finished)]).catch(() => {});
+  swapToStage();
 }
-addEventListener('resize', () => { fitBooth(); drawLights(); });
+// instant swap: the zoomed mini screen and the real screen are in the same place, so nobody sees a cut
+function swapToStage() {
+  const st = $('#stage'), at = $('#attract');
+  // stage appears at once on top; the zoomed booth room dissolves underneath it
+  st.classList.add('instant'); st.style.zIndex = 3;
+  screen('stage');
+  requestAnimationFrame(() => requestAnimationFrame(() => st.classList.remove('instant')));
+  setTimeout(() => { st.style.zIndex = ''; if (!at.classList.contains('on')) resetBooth(); }, 600);
+  // fade in the bits around the screen
+  ['#mini', '#stage .logo'].forEach(s => $(s).animate([{ opacity: 0 }, { opacity: 1 }], { duration: 500, delay: 100, fill: 'backwards' }));
+}
+// soft curtain swoosh: filtered noise sweeping up then down
+function swoosh() {
+  try {
+    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+    const t = ac.currentTime, len = ac.sampleRate, buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    const src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+    src.buffer = buf; f.type = 'bandpass'; f.Q.value = .7;
+    f.frequency.setValueAtTime(400, t); f.frequency.exponentialRampToValueAtTime(2200, t + .45); f.frequency.exponentialRampToValueAtTime(600, t + .95);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.12, t + .25); g.gain.linearRampToValueAtTime(0, t + 1);
+    src.connect(f).connect(g).connect(ac.destination); src.start(t); src.stop(t + 1);
+  } catch (e) {}
+}
+addEventListener('resize', drawLights);
+
+// film grain: one bitmap tile made once (SVG feTurbulence backgrounds re-raster per tile and show seams)
+(function makeGrain() {
+  const n = 192, c = document.createElement('canvas'); c.width = c.height = n;
+  const g = c.getContext('2d'), im = g.createImageData(n, n), d = im.data;
+  for (let i = 0; i < d.length; i += 4) {
+    const r = Math.random();
+    if (r > .93) { d[i] = d[i + 1] = d[i + 2] = 255; d[i + 3] = 150 + Math.random() * 105; }
+    else if (r < .07) { d[i + 3] = 120 + Math.random() * 100; }
+  }
+  g.putImageData(im, 0, 0);
+  document.documentElement.style.setProperty('--grain', `url(${c.toDataURL()})`);
+})();
 
 /* ---------- camera ---------- */
 async function startCam() {
@@ -555,7 +604,7 @@ gear.addEventListener('contextmenu', e => e.preventDefault());
 
 /* ---------- start ---------- */
 shapeCards();
-fitBooth(); drawLights();
+drawLights();
 applyLook();
 home();
 startCam();

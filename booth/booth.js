@@ -1,10 +1,11 @@
 import { shapeCards, stampPath } from '../js/shapes.js';
 import { rpc, configured } from '../js/config.js';
+import { gradeVintage, gradeMono } from './grade-core.js';
 
 const $ = s => document.querySelector(s);
 const video = $('#video');
-const DEF = { key: '', n: 4, secs: 3, look: 'classic', facing: 'user', mirror: true, auto: true, nocode: true, l3: '31 · 12 · 2026', card: 'gingham' };
-const LOOKS = { classic: [1.15, 0], high: [1.5, -6], soft: [0.92, 12] };
+const DEF = { key: '', n: 4, secs: 3, look: 'vintage', facing: 'user', mirror: true, auto: true, nocode: true, l3: '31 · 12 · 2026', card: 'paper' };
+const LOOKS = ['vintage', 'mono', 'color'];
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const C = { maroon: '#6f1718', red: '#991a1e', cream: '#fffbde' };
 
@@ -13,7 +14,12 @@ let guest = null;            // result of booth_lookup (or null for "no code")
 let matchImg = null;         // Image of the match's strip, if they've already shot
 let lastPage = null, lastUrl = null, jobPoll = null;
 
-function load() { try { return { ...DEF, ...JSON.parse(localStorage.getItem('strngrs-booth') || '{}') }; } catch (e) { return { ...DEF }; } }
+function load() {
+  let s; try { s = { ...DEF, ...JSON.parse(localStorage.getItem('strngrs-booth') || '{}') }; } catch (e) { s = { ...DEF }; }
+  if (!LOOKS.includes(s.look)) s.look = 'vintage';           // older saved settings
+  if (s.card !== 'gingham') s.card = 'paper';
+  return s;
+}
 function save() { try { localStorage.setItem('strngrs-booth', JSON.stringify(S)); } catch (e) {} }
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const online = () => configured() && !!S.key;
@@ -99,7 +105,7 @@ async function startCam() {
 function camErr(msg) { $('#errMsg').textContent = msg; screen('err'); }
 function applyLook() {
   video.style.transform = S.mirror ? 'scaleX(-1)' : 'none';
-  video.style.filter = `grayscale(1) contrast(${LOOKS[S.look][0]})`;
+  video.style.filter = 'none';
   $('#peek').style.transform = S.mirror ? 'scaleX(-1)' : 'none';
 }
 
@@ -159,26 +165,59 @@ async function lookup() {
 }
 
 /* ---------- capture (from the original booth) ---------- */
+// raw 4:3 frame from the camera (mirrored like the preview)
 function grab() {
   const vw = video.videoWidth, vh = video.videoHeight;
-  let sw = vw, sh = vw / 1.5;
-  if (sh > vh) { sh = vh; sw = vh * 1.5; }
+  let sw = vw, sh = vw * 3 / 4;
+  if (sh > vh) { sh = vh; sw = vh * 4 / 3; }
   const sx = (vw - sw) / 2, sy = (vh - sh) / 2;
-  const W = Math.min(1080, Math.round(sw)), H = Math.round(W / 1.5);
+  const W = Math.min(800, Math.round(sw)), H = Math.round(W * 3 / 4);
   const c = document.createElement('canvas'); c.width = W; c.height = H;
   const x = c.getContext('2d', { willReadFrequently: true });
   if (S.mirror) { x.translate(W, 0); x.scale(-1, 1); }
   x.drawImage(video, sx, sy, sw, sh, 0, 0, W, H);
-  const [k, b] = LOOKS[S.look] || LOOKS.classic;
-  const img = x.getImageData(0, 0, W, H), d = img.data;
-  for (let i = 0; i < d.length; i += 4) {
-    let y = .299 * d[i] + .587 * d[i + 1] + .114 * d[i + 2];
-    y = (y - 128) * k + 128 + b;
-    y = y < 0 ? 0 : y > 255 ? 255 : y;
-    d[i] = d[i + 1] = d[i + 2] = y;
+  return c;
+}
+
+// the "booth film" look runs in a worker so nothing on screen stutters
+let worker = null, jobN = 0; const jobs = new Map();
+try {
+  worker = new Worker(new URL('./grade-worker.js', import.meta.url), { type: 'module' });
+  worker.onmessage = e => { const f = jobs.get(e.data.id); jobs.delete(e.data.id); f && f(e.data.buf); };
+  worker.onerror = () => { worker = null; jobs.forEach(f => f(null)); jobs.clear(); };
+} catch (e) { worker = null; }
+function gradeOffThread(img) {
+  const seed = Math.random();
+  if (!worker) { gradeVintage(img.data, img.width, img.height, seed); return Promise.resolve(img); }
+  return new Promise(ok => {
+    const id = ++jobN, copy = new Uint8ClampedArray(img.data);
+    jobs.set(id, buf => { if (buf) ok(new ImageData(new Uint8ClampedArray(buf), img.width, img.height)); else { gradeVintage(img.data, img.width, img.height, seed); ok(img); } });
+    worker.postMessage({ id, w: img.width, h: img.height, buf: copy.buffer, seed }, [copy.buffer]);
+  });
+}
+const rnd = (a, b) => a + Math.random() * (b - a);
+async function develop(raw) {
+  const W = raw.width, H = raw.height;
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const x = c.getContext('2d', { willReadFrequently: true });
+  x.drawImage(raw, 0, 0);
+  if (S.look === 'color') return c;
+  const img = x.getImageData(0, 0, W, H);
+  if (S.look === 'mono') { gradeMono(img.data); x.putImageData(img, 0, 0); return c; }
+  x.putImageData(await gradeOffThread(img), 0, 0);
+  // dust specks and the odd hairline scratch
+  for (let k = 0, n = 6 + Math.random() * 10; k < n; k++) {
+    x.fillStyle = Math.random() < .75 ? 'rgba(240,234,220,.75)' : 'rgba(10,8,6,.6)';
+    x.beginPath(); x.arc(rnd(0, W), rnd(0, H), rnd(.4, 1.4), 0, Math.PI * 2); x.fill();
   }
-  x.setTransform(1, 0, 0, 1, 0, 0);
-  x.putImageData(img, 0, 0);
+  x.lineWidth = .8;
+  for (let k = 0, n = Math.random() < .6 ? 1 + Math.floor(Math.random() * 2) : 0; k < n; k++) {
+    x.strokeStyle = `rgba(238,232,218,${rnd(.25, .5)})`;
+    const hx = rnd(0, W), hy = rnd(0, H);
+    x.beginPath(); x.moveTo(hx, hy);
+    x.bezierCurveTo(hx + rnd(-30, 30), hy + rnd(-30, 30), hx + rnd(-50, 50), hy + rnd(-50, 50), hx + rnd(-60, 60), hy + rnd(-60, 60));
+    x.stroke();
+  }
   return c;
 }
 
@@ -186,62 +225,108 @@ function grab() {
 const F = (w, s) => `${w} ${s}px Raleway, "Helvetica Neue", Arial, sans-serif`;
 function fitText(x, t, w, s, maxW) { x.font = F(w, s); while (x.measureText(t).width > maxW && s > 12) { s -= 2; x.font = F(w, s); } return s; }
 
-// one 600×1800 strip (2×6 in at 300 dpi): 3–4 photos + strngrs footer
-async function buildStrip(shots, who) {
-  await Promise.all([document.fonts.load(F(800, 60)), document.fonts.load(F(600, 30))]).catch(() => {});
-  const SW = 600, SH = 1800, pad = 30, gap = 18;
-  const c = document.createElement('canvas'); c.width = SW; c.height = SH;
+// ---- strip template: aged booth paper, rough black frames, typewriter stamp ----
+const STRIP_W = 600, STRIP_H = 1800, SIDE = 36, TOP = 36, GAP = 24;
+const INK = 'rgba(70,18,20,.92)';                                  // strngrs maroon stamp ink
+const TYPE = (s) => `700 ${s}px "Courier Prime", "Courier New", monospace`;
+function roughRect(x, l, t, w, h, amp, step = 16) {
+  const j = () => (Math.random() - .5) * amp;
+  x.beginPath(); x.moveTo(l + j(), t + j());
+  for (let p = step; p < w; p += step) x.lineTo(l + p, t + j());
+  x.lineTo(l + w + j(), t + j());
+  for (let p = step; p < h; p += step) x.lineTo(l + w + j(), t + p);
+  x.lineTo(l + w + j(), t + h + j());
+  for (let p = w - step; p > 0; p -= step) x.lineTo(l + p, t + h + j());
+  x.lineTo(l + j(), t + h + j());
+  for (let p = h - step; p > 0; p -= step) x.lineTo(l + j(), t + p);
+  x.closePath();
+}
+let paperTile = null;
+function paper(x) {
+  if (!paperTile) {
+    paperTile = document.createElement('canvas'); paperTile.width = paperTile.height = 160;
+    const px = paperTile.getContext('2d'), id = px.createImageData(160, 160);
+    for (let i = 0; i < id.data.length; i += 4) { const n = 229 + (Math.random() - .5) * 14; id.data[i] = n + 5; id.data[i + 1] = n; id.data[i + 2] = n - 14; id.data[i + 3] = 255; }
+    px.putImageData(id, 0, 0);
+  }
+  return x.createPattern(paperTile, 'repeat');
+}
+function paperSheet() {
+  const c = document.createElement('canvas'); c.width = STRIP_W; c.height = STRIP_H;
   const x = c.getContext('2d');
-  x.fillStyle = C.cream; x.fillRect(0, 0, SW, SH);
-  const pw = SW - 2 * pad, ph = Math.round(pw / 1.5);
-  shots.forEach((s, i) => x.drawImage(s, pad, pad + i * (ph + gap), pw, ph));
-  const top = pad + shots.length * (ph + gap), fh = SH - top - 24;
-  x.strokeStyle = C.maroon; x.lineWidth = 3; x.strokeRect(12, 12, SW - 24, SH - 24);
+  roughRect(x, 3, 3, STRIP_W - 6, STRIP_H - 6, 2.5, 12);
+  x.save(); x.clip();
+  x.fillStyle = paper(x); x.fillRect(0, 0, STRIP_W, STRIP_H);
+  const age = x.createRadialGradient(STRIP_W / 2, STRIP_H / 2, STRIP_W * .3, STRIP_W / 2, STRIP_H / 2, STRIP_H * .75);
+  age.addColorStop(0, 'rgba(120,90,50,0)'); age.addColorStop(1, 'rgba(120,90,50,.14)');
+  x.fillStyle = age; x.fillRect(0, 0, STRIP_W, STRIP_H);
+  return { c, x };
+}
+function stamp(x, text, y, size, spacing = 3, maxW = STRIP_W - 60) {
+  x.save(); x.translate(STRIP_W / 2, y); x.rotate(rnd(-.012, .012));
+  x.font = TYPE(size); if ('letterSpacing' in x) x.letterSpacing = spacing + 'px';
+  x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = INK;
+  x.fillText(text, 0, 0, maxW);
+  x.restore();
+}
+const up = s => String(s || '').toUpperCase();
 
-  const lines = [['strngrs', 800, 80, C.maroon]];
-  if (who.name) lines.push([who.name.toLowerCase(), 700, 36, C.red]);
-  if (who.matchName) lines.push([`matched with ${who.matchName.toLowerCase()} · ${who.score}%`, 500, 25, C.maroon]);
-  if (who.ig) lines.push(['@' + who.ig, 600, 25, C.red]);
-  if (S.l3) lines.push([S.l3, 500, 19, C.maroon]);
-  const gapL = 12, natural = lines.reduce((a, l) => a + l[2], 0) + gapL * (lines.length - 1);
-  const sc = Math.min(1.6, fh / (natural + 20));
-  let y = top + (fh - natural * sc) / 2;
-  x.textAlign = 'center'; x.textBaseline = 'top';
-  lines.forEach(([t, w, s, col], i) => {
-    const size = fitText(x, t, w, Math.round(s * sc), SW - 80);
-    x.fillStyle = col; x.fillText(t, SW / 2, y);
-    if (i === 0 && assets.star) { const tw = x.measureText(t).width, st = size * .62; x.drawImage(assets.star, SW / 2 + tw / 2 + 6, y - st * .25, st * 1.07, st); }
-    y += size + gapL * sc;
+// one 2×6 strip: photos in rough black frames + strngrs stamp
+async function buildStrip(shots, who) {
+  await document.fonts.load(TYPE(28)).catch(() => {});
+  const lines = [];
+  if (who.matchName) lines.push([`${up(who.name)} × ${up(who.matchName)} · ${who.score}%`, 28]);
+  else if (who.name) lines.push([up(who.name), 28]);
+  lines.push([['STRNGRS', S.l3, who.ig && '@' + who.ig].filter(Boolean).join(' · '), 20]);
+  const BOTTOM = 70 + lines.length * 40;
+  const FW = STRIP_W - SIDE * 2, FH = Math.floor((STRIP_H - TOP - BOTTOM - GAP * (shots.length - 1)) / shots.length);
+  const { c, x } = paperSheet();
+  shots.forEach((ph, row) => {
+    const fy = TOP + row * (FH + GAP);
+    x.save();
+    x.translate(SIDE + FW / 2 + rnd(-1.5, 1.5), fy + FH / 2 + rnd(-1.5, 1.5)); x.rotate(rnd(-.004, .004));
+    x.fillStyle = '#16120f'; roughRect(x, -FW / 2 - 4, -FH / 2 - 4, FW + 8, FH + 8, 2, 10); x.fill();
+    // cover-fit the 4:3 photo into the frame
+    const pw = FW - 4, ph2 = FH - 4, r = Math.max(pw / ph.width, ph2 / ph.height), sw = pw / r, sh = ph2 / r;
+    x.drawImage(ph, (ph.width - sw) / 2, (ph.height - sh) / 2, sw, sh, -FW / 2 + 2, -FH / 2 + 2, pw, ph2);
+    x.restore();
   });
+  const top = STRIP_H - BOTTOM, step = BOTTOM / (lines.length + 1);
+  lines.forEach(([t, sz], i) => stamp(x, t, top + step * (i + 1) + 2, sz, sz > 24 ? 3 : 2));
+  x.restore();
   return c;
 }
 
-// right half when the match hasn't shot yet
+// right half when the match hasn't shot yet: same paper, a "missed connection" card
 async function buildWaitingCard(m) {
-  await document.fonts.load(F(800, 60)).catch(() => {});
-  const SW = 600, SH = 1800, c = document.createElement('canvas'); c.width = SW; c.height = SH;
-  const x = c.getContext('2d');
-  if (S.card === 'gingham' && assets.gingham) { x.drawImage(assets.gingham, -600, 0, 1800, 1800); }
-  else { x.fillStyle = C.cream; x.fillRect(0, 0, SW, SH); x.strokeStyle = C.maroon; x.lineWidth = 3; x.strokeRect(12, 12, SW - 24, SH - 24); }
-  const cardX = 46, cardY = 260, cw = SW - 92, ch = 1280;
-  x.save(); x.translate(cardX, cardY); x.fillStyle = C.cream; x.fill(new Path2D(stampPath(cw, ch, 16, 56)));
-  if (S.card !== 'gingham') { x.strokeStyle = C.red; x.lineWidth = 2; x.stroke(new Path2D(stampPath(cw, ch, 16, 56))); }
+  await Promise.all([document.fonts.load(TYPE(28)), document.fonts.load(F(800, 60))]).catch(() => {});
+  let c, x;
+  if (S.card === 'gingham' && assets.gingham) {
+    c = document.createElement('canvas'); c.width = STRIP_W; c.height = STRIP_H; x = c.getContext('2d');
+    x.drawImage(assets.gingham, -600, 0, 1800, 1800); x.save();
+  } else ({ c, x } = paperSheet());
+  // frame like the photo windows, but cream inside
+  const fx = SIDE, fy = TOP, fw = STRIP_W - SIDE * 2, fh = STRIP_H - TOP - 150;
+  x.fillStyle = '#16120f'; roughRect(x, fx - 4, fy - 4, fw + 8, fh + 8, 2, 10); x.fill();
+  x.fillStyle = paper(x); x.fillRect(fx + 2, fy + 2, fw - 4, fh - 4);
+  if (assets.star) x.drawImage(assets.star, STRIP_W - 150, fy + 150, 80, 75);
+  const T = (t, s, y, sp = 3) => stamp(x, t, y, s, sp, fw - 50);
+  T('MISSED CONNECTION', 24, fy + 90, 4);
+  T('YOUR MATCH', 22, fy + 300, 4);
+  x.save(); x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = C.maroon;
+  let sz = 110; x.font = F(800, sz); while (x.measureText(m.name.toLowerCase()).width > fw - 70) x.font = F(800, sz -= 6);
+  x.fillText(m.name.toLowerCase(), STRIP_W / 2, fy + 420); x.restore();
+  T(`${m.score}% COMPATIBLE`, 28, fy + 540);
+  T('HASN\'T MADE IT TO', 22, fy + 700, 2);
+  T('THE BOOTH YET.', 22, fy + 740, 2);
+  T('LOOK FOR', 22, fy + 900, 4);
+  x.save(); x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = C.maroon; x.font = F(800, 120);
+  x.fillText('#' + m.code, STRIP_W / 2, fy + 1010); x.restore();
+  if (m.ig) T('@' + up(m.ig), 24, fy + 1120);
+  T('THEY\'LL GET YOUR STRIP', 20, fy + fh - 130, 2);
+  T('WHEN THEY SHOOT THEIRS ✦', 20, fy + fh - 92, 2);
+  stamp(x, 'STRNGRS · ' + (S.l3 || ''), STRIP_H - 75, 22, 3);
   x.restore();
-  if (assets.star) x.drawImage(assets.star, SW - 170, cardY + 40, 96, 90);
-  x.textAlign = 'center'; x.textBaseline = 'alphabetic';
-  if (S.card === 'gingham') { x.fillStyle = C.cream; x.font = F(800, 86); x.fillText('strngrs', SW / 2, 170); }
-  const L = (t, w, s, col, yy) => { fitText(x, t, w, s, cw - 70); x.fillStyle = col; x.fillText(t, SW / 2, yy); };
-  L('your match', 700, 34, C.red, cardY + 200);
-  L(m.name.toLowerCase(), 800, 104, C.maroon, cardY + 330);
-  L(`${m.score}% compatible`, 700, 40, C.red, cardY + 400);
-  L('hasn\'t made it to', 500, 32, C.maroon, cardY + 540);
-  L('the booth yet.', 500, 32, C.maroon, cardY + 584);
-  L('look for', 600, 30, C.red, cardY + 720);
-  L('#' + m.code, 800, 120, C.maroon, cardY + 850);
-  if (m.ig) L('@' + m.ig, 600, 32, C.red, cardY + 930);
-  L('they\'ll get your strip', 500, 28, C.maroon, cardY + 1120);
-  L('when they shoot theirs ✦', 500, 28, C.maroon, cardY + 1160);
-  if (S.card === 'gingham') { x.fillStyle = C.cream; x.font = F(700, 28); x.fillText('somewhere between strangers', SW / 2, 1650); x.fillText('& something more', SW / 2, 1690); }
   return c;
 }
 
@@ -280,9 +365,9 @@ async function snapFly(c, slot) {
   const cam = $('.cam').getBoundingClientRect();
   const w = Math.min(cam.width * .42, 420), el = document.createElement('div');
   el.className = 'snap'; el.style.width = w + 'px';
-  const t = document.createElement('canvas'); t.width = 600; t.height = 400; t.getContext('2d').drawImage(c, 0, 0, 600, 400);
+  const t = document.createElement('canvas'); t.width = 600; t.height = 450; t.getContext('2d').drawImage(c, 0, 0, 600, 450);
   el.appendChild(t); document.body.appendChild(el);
-  const x0 = cam.left + cam.width / 2 - w / 2, y0 = cam.top + cam.height / 2 - (w / 1.5 + 40) / 2;
+  const x0 = cam.left + cam.width / 2 - w / 2, y0 = cam.top + cam.height / 2 - (w * .75 + 44) / 2;
   el.style.left = x0 + 'px'; el.style.top = y0 + 'px';
   const tilt = (Math.random() * 6 - 3).toFixed(1);
   await el.animate([{ transform: 'scale(.6) rotate(0deg)', opacity: 0 }, { transform: `scale(1.04) rotate(${tilt}deg)`, opacity: 1, offset: .7 }, { transform: `scale(1) rotate(${tilt}deg)`, opacity: 1 }], { duration: 420, easing: 'cubic-bezier(.2,.9,.3,1.2)', fill: 'forwards' }).finished;
@@ -290,7 +375,7 @@ async function snapFly(c, slot) {
   const r = slot.getBoundingClientRect(), sc = r.width / w;
   await el.animate([{ transform: `scale(1) rotate(${tilt}deg)` }, { transform: `translate(${r.left - x0 - 10 * sc}px, ${r.top - y0 - 10 * sc}px) scale(${sc}) rotate(2deg)`, opacity: .9 }], { duration: 520, easing: 'cubic-bezier(.6,0,.3,1)', fill: 'forwards', composite: 'replace' }).finished;
   el.remove();
-  const m = document.createElement('canvas'); m.width = 300; m.height = 200; m.getContext('2d').drawImage(c, 0, 0, 300, 200);
+  const m = document.createElement('canvas'); m.width = 300; m.height = 225; m.getContext('2d').drawImage(c, 0, 0, 300, 225);
   slot.appendChild(m);
 }
 function flash() { const f = $('#flash'); f.classList.add('on'); beep(1700, .06, .3); setTimeout(() => beep(1200, .08, .2), 70); requestAnimationFrame(() => requestAnimationFrame(() => f.classList.remove('on'))); }
@@ -318,12 +403,12 @@ async function session(enter) {
       info.textContent = `photo ${i + 1} of ${S.n}`;
       await countdown(+S.secs);
       flash();
-      const c = grab(); shots.push(c);
-      await snapFly(c, mini.children[i]);
+      const dev = develop(grab()); shots.push(dev);
+      await snapFly(await dev, mini.children[i]);
       await wait(250);
     }
     info.textContent = ''; rec(false);
-    await finish(shots);
+    await finish(await Promise.all(shots));
   } catch (e) {
     console.error(e); toast('something went wrong, please try again'); home();
   } finally { busy = false; rec(false); }

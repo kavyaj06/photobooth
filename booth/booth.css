@@ -246,3 +246,11 @@ h1{font-weight:700;font-size:clamp(28px,3.6vw,48px);text-align:center;margin:0 0
 /* reveal: the print drops in */
 #reveal.on #out{animation:drop 1s cubic-bezier(.2,.9,.3,1.15) both}
 @keyframes drop{from{transform:translateY(-90px) rotate(-9deg);opacity:0}}
+
+/* reference look: colour live preview, 4:3 framing */
+.cam{aspect-ratio:4/3}
+@media (orientation:landscape){ .cam{width:min(calc(100vw - 360px),calc((100dvh - 120px) * 4 / 3))} }
+@media (orientation:portrait){ .cam{width:min(calc(100vw - 100px),calc((100dvh - 420px) * 4 / 3))} }
+.mini div{aspect-ratio:4/3}
+#peek{filter:none}
+.snap{padding:12px 12px 40px;background:#ece2cb}

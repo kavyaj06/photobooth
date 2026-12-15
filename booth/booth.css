@@ -220,7 +220,6 @@ html,body{background:#070505}
 
 /* projected-film overlay: jumping grain + warm vignette with a faint flicker */
 .film{position:fixed;inset:0;width:auto;height:auto;z-index:44;pointer-events:none;overflow:hidden}
-.film::before{content:"";position:absolute;inset:-60px;opacity:.35;animation:film-grain .5s steps(4) infinite;background:var(--grain,none) 0 0/192px 192px repeat}
 .film::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse 80% 75% at 50% 46%,#0000 50%,rgba(8,4,0,.55) 100%);animation:film-flicker 3.2s steps(1) infinite}
 
 /* string lights */

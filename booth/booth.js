@@ -120,18 +120,7 @@ function swoosh() {
 }
 addEventListener('resize', drawLights);
 
-// film grain: one bitmap tile made once (SVG feTurbulence backgrounds re-raster per tile and show seams)
-(function makeGrain() {
-  const n = 192, c = document.createElement('canvas'); c.width = c.height = n;
-  const g = c.getContext('2d'), im = g.createImageData(n, n), d = im.data;
-  for (let i = 0; i < d.length; i += 4) {
-    const r = Math.random();
-    if (r > .93) { d[i] = d[i + 1] = d[i + 2] = 255; d[i + 3] = 150 + Math.random() * 105; }
-    else if (r < .07) { d[i + 3] = 120 + Math.random() * 100; }
-  }
-  g.putImageData(im, 0, 0);
-  document.documentElement.style.setProperty('--grain', `url(${c.toDataURL()})`);
-})();
+
 
 /* ---------- camera ---------- */
 async function startCam() {

@@ -32,8 +32,51 @@ function home() {
   idle(0); clearInterval(jobPoll); guest = null; matchImg = null;
   $('#attractMeta').textContent = `${S.n} photos · find your match · printed for you`;
   $('#offline').hidden = online();
+  resetBooth();
   screen('attract');
 }
+
+/* ---------- the booth scene (attract) ---------- */
+const booth = $('#booth'), door = $('#door');
+function fitBooth() {
+  const k = Math.min((innerHeight - 130) / 780, (innerWidth - 40) / 640, 1.3);
+  $('#boothfit').style.setProperty('--k', Math.max(.4, k).toFixed(3));
+}
+function drawLights() {
+  const n = Math.max(10, Math.round(innerWidth / 70)), svg = $('#lights');
+  let bulbs = '';
+  for (let i = 0; i <= n; i++) {
+    const t = i / n, x = t * 1200, y = 18 + Math.sin(t * Math.PI * 3) ** 2 * 26 + 6;
+    bulbs += `<g class="bulb" style="animation-delay:${(i * 0.37) % 2.6}s"><line x1="${x}" y1="${y - 10}" x2="${x}" y2="${y}" stroke="#2a0507" stroke-width="2"/><ellipse cx="${x}" cy="${y + 7}" rx="5" ry="8"/></g>`;
+  }
+  let d = 'M0,18'; for (let i = 0; i <= 60; i++) { const t = i / 60; d += ` L${t * 1200},${18 + Math.sin(t * Math.PI * 3) ** 2 * 26 - 4}`; }
+  svg.innerHTML = `<path d="${d}" fill="none" stroke="#2a0507" stroke-width="2"/>${bulbs}`;
+}
+function resetBooth() {
+  booth.style.transition = 'none'; booth.style.transform = ''; booth.style.opacity = '';
+  door.classList.remove('open'); booth.classList.remove('entering');
+  void booth.offsetWidth; booth.style.transition = '';
+}
+// curtains part, then we zoom through the door into the camera
+async function enterBooth() {
+  resetBooth();
+  booth.classList.add('entering');
+  screen('attract'); $('#gear').hidden = true;
+  await wait(450);
+  door.classList.add('open'); beep(520, .25, .05);
+  await wait(1150);
+  const k = parseFloat(getComputedStyle($('#boothfit')).getPropertyValue('--k')) || 1;
+  const br = booth.getBoundingClientRect(), dr = door.getBoundingClientRect();
+  const ox = (dr.left + dr.width / 2 - br.left) / k, oy = (dr.top + dr.height / 2 - br.top) / k;
+  const dx = (innerWidth / 2 - (dr.left + dr.width / 2)) / k, dy = (innerHeight / 2 - (dr.top + dr.height / 2)) / k;
+  const z = Math.max(innerWidth / dr.width, innerHeight / dr.height) * 1.05;
+  booth.style.transformOrigin = `${ox}px ${oy}px`;
+  booth.style.transform = `translate(${dx}px, ${dy}px) scale(${z})`;
+  await wait(750);
+  screen('stage');
+  await wait(450);
+}
+addEventListener('resize', () => { fitBooth(); drawLights(); });
 
 /* ---------- camera ---------- */
 async function startCam() {
@@ -43,6 +86,8 @@ async function startCam() {
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: S.facing, width: { ideal: 1920 }, height: { ideal: 1440 } } });
     video.srcObject = stream;
+    $('#peek').srcObject = stream; $('#peek').play().catch(() => {});
+    $('#peek').style.transform = S.mirror ? 'scaleX(-1)' : 'none';
     await video.play().catch(() => {});
     if ($('#err').classList.contains('on')) home();
   } catch (e) {
@@ -55,6 +100,7 @@ function camErr(msg) { $('#errMsg').textContent = msg; screen('err'); }
 function applyLook() {
   video.style.transform = S.mirror ? 'scaleX(-1)' : 'none';
   video.style.filter = `grayscale(1) contrast(${LOOKS[S.look][0]})`;
+  $('#peek').style.transform = S.mirror ? 'scaleX(-1)' : 'none';
 }
 
 /* ---------- sound + wake ---------- */
@@ -90,7 +136,7 @@ $('#keys').addEventListener('click', e => {
 });
 $('#kdel').addEventListener('click', () => { code = code.slice(0, -1); paintSlots(); kmsg('it\'s on your strngrs ticket'); });
 $('#kback').addEventListener('click', home);
-$('#nocode').addEventListener('click', () => { guest = null; startShoot(); });
+$('#nocode').addEventListener('click', () => { guest = null; session(true); });
 
 async function lookup() {
   if (!online()) { kmsg('booth isn\'t connected. staff: hold ⚙', true); return; }
@@ -212,15 +258,40 @@ const b64 = (canvas, q = .9) => canvas.toDataURL('image/jpeg', q).split(',')[1];
 
 /* ---------- session ---------- */
 async function countdown(n) {
-  const box = $('#count'), ring = $('#ring'), num = $('#num');
+  const box = $('#count'), num = $('#num');
   box.hidden = false;
-  for (let s = n; s > 0; s--) {
-    num.textContent = s; num.style.animation = 'none'; void num.offsetWidth; num.style.animation = '';
-    ring.classList.remove('run'); void ring.getBoundingClientRect(); ring.classList.add('run');
-    beep(s === 1 ? 1100 : 700, .15);
+  for (let sec = n; sec > 0; sec--) {
+    num.textContent = sec; num.classList.remove('go'); void num.offsetWidth; num.classList.add('go');
+    beep(sec === 1 ? 1100 : 700, .15);
     await wait(1000);
   }
-  box.hidden = true; ring.classList.remove('run');
+  box.hidden = true; num.classList.remove('go');
+}
+let recT = null;
+function rec(on) {
+  clearInterval(recT); $('#rec').classList.toggle('on', on);
+  if (!on) return;
+  const t0 = Date.now(), el = $('#recT');
+  const tick = () => { const s = Math.floor((Date.now() - t0) / 1000); el.textContent = String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
+  tick(); recT = setInterval(tick, 500);
+}
+// the shot pops up as a little print over the camera, then flies into its slot on the mini strip
+async function snapFly(c, slot) {
+  const cam = $('.cam').getBoundingClientRect();
+  const w = Math.min(cam.width * .42, 420), el = document.createElement('div');
+  el.className = 'snap'; el.style.width = w + 'px';
+  const t = document.createElement('canvas'); t.width = 600; t.height = 400; t.getContext('2d').drawImage(c, 0, 0, 600, 400);
+  el.appendChild(t); document.body.appendChild(el);
+  const x0 = cam.left + cam.width / 2 - w / 2, y0 = cam.top + cam.height / 2 - (w / 1.5 + 40) / 2;
+  el.style.left = x0 + 'px'; el.style.top = y0 + 'px';
+  const tilt = (Math.random() * 6 - 3).toFixed(1);
+  await el.animate([{ transform: 'scale(.6) rotate(0deg)', opacity: 0 }, { transform: `scale(1.04) rotate(${tilt}deg)`, opacity: 1, offset: .7 }, { transform: `scale(1) rotate(${tilt}deg)`, opacity: 1 }], { duration: 420, easing: 'cubic-bezier(.2,.9,.3,1.2)', fill: 'forwards' }).finished;
+  await wait(650);
+  const r = slot.getBoundingClientRect(), sc = r.width / w;
+  await el.animate([{ transform: `scale(1) rotate(${tilt}deg)` }, { transform: `translate(${r.left - x0 - 10 * sc}px, ${r.top - y0 - 10 * sc}px) scale(${sc}) rotate(2deg)`, opacity: .9 }], { duration: 520, easing: 'cubic-bezier(.6,0,.3,1)', fill: 'forwards', composite: 'replace' }).finished;
+  el.remove();
+  const m = document.createElement('canvas'); m.width = 300; m.height = 200; m.getContext('2d').drawImage(c, 0, 0, 300, 200);
+  slot.appendChild(m);
 }
 function flash() { const f = $('#flash'); f.classList.add('on'); beep(1700, .06, .3); setTimeout(() => beep(1200, .08, .2), 70); requestAnimationFrame(() => requestAnimationFrame(() => f.classList.remove('on'))); }
 
@@ -229,15 +300,16 @@ async function startShoot() {
     $('#hiName').textContent = guest.name.toLowerCase();
     screen('hello'); idle(0); await wait(2200);
   }
-  session();
+  session(true);
 }
 
-async function session() {
+async function session(enter) {
   if (busy) return;
   if (!video.videoWidth) { await startCam(); if (!video.videoWidth) return; }
   busy = true; keepAwake(); idle(0);
   const mini = $('#mini'); mini.innerHTML = ''; for (let i = 0; i < S.n; i++) mini.appendChild(document.createElement('div'));
-  screen('stage');
+  if (enter) await enterBooth(); else screen('stage');
+  rec(true);
   const shots = [], info = $('#shotInfo');
   try {
     for (let i = 0; i < S.n; i++) {
@@ -247,23 +319,31 @@ async function session() {
       await countdown(+S.secs);
       flash();
       const c = grab(); shots.push(c);
-      const t = document.createElement('canvas'); t.width = 300; t.height = 200; t.getContext('2d').drawImage(c, 0, 0, 300, 200);
-      mini.children[i].appendChild(t);
-      await wait(600);
+      await snapFly(c, mini.children[i]);
+      await wait(250);
     }
-    info.textContent = '';
+    info.textContent = ''; rec(false);
     await finish(shots);
   } catch (e) {
     console.error(e); toast('something went wrong, please try again'); home();
-  } finally { busy = false; }
+  } finally { busy = false; rec(false); }
 }
 
 async function finish(shots) {
   const m = guest && guest.match;
   const mine = await buildStrip(shots, { name: guest && guest.name, ig: guest && guest.ig, matchName: m && m.name, score: m && m.score });
   const dc = $('#devCanvas'); dc.getContext('2d').drawImage(mine, 0, 0);
+  dc.style.transform = 'translateY(-100%)';
   screen('developing');
-  const devDone = wait(2600);
+  const n = shots.length, frames = [{ transform: 'translateY(-100%)', filter: 'brightness(1.8) contrast(.4)' }];
+  for (let i = 1; i <= n; i++) {
+    const y = -100 + (100 * i / (n + 1));
+    frames.push({ transform: `translateY(${y}%)`, offset: (i - .5) / (n + 1) }, { transform: `translateY(${y}%)`, offset: i / (n + 1) });
+  }
+  frames.push({ transform: 'translateY(0%)', filter: 'none' });
+  const devDone = dc.animate(frames, { duration: 900 * (n + 1) + 400, easing: 'ease-in-out', fill: 'forwards', delay: 450 }).finished.then(() => wait(700));
+  const buzz = setInterval(() => beep(140 + Math.random() * 30, .08, .03), 180);
+  devDone.then(() => clearInterval(buzz));
 
   // remember this strip so the match gets it on their print
   if (guest && online()) rpc('booth_save_strip', { p_key: S.key, p_code: guest.code, p_jpeg: b64(mine, .88) }).catch(e => console.warn('save strip', e));
@@ -332,9 +412,9 @@ async function queuePrint() {
 function airPrint() { idle(90000); try { window.print(); } catch (e) {} }
 
 $('#done').addEventListener('click', home);
-$('#retake').addEventListener('click', () => { clearInterval(jobPoll); session(); });
+$('#retake').addEventListener('click', () => { clearInterval(jobPoll); session(false); });
 $('#airprint').addEventListener('click', airPrint);
-$('#begin').addEventListener('click', () => { keepAwake(); online() ? openKeypad() : (guest = null, session()); });
+$('#begin').addEventListener('click', () => { keepAwake(); online() ? openKeypad() : (guest = null, session(true)); });
 $('#retryCam').addEventListener('click', startCam);
 
 /* ---------- settings ---------- */
@@ -390,6 +470,7 @@ gear.addEventListener('contextmenu', e => e.preventDefault());
 
 /* ---------- start ---------- */
 shapeCards();
+fitBooth(); drawLights();
 applyLook();
 home();
 startCam();

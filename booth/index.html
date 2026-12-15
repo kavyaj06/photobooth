@@ -13,27 +13,42 @@
 <link rel="apple-touch-icon" href="../assets/star.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Raleway:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Raleway:wght@200;300;400;500;600;700;800&display=swap" rel="stylesheet">
 <style id="pageStyle">@page{size:4in 6in;margin:0}</style>
 <link rel="stylesheet" href="booth.css">
 </head>
 <body>
 <div class="bg"></div>
+<div class="grain" aria-hidden="true"></div>
 <div class="dots" aria-hidden="true"><i style="left:6%;top:12%"></i><i style="left:95%;top:20%;--s:16px"></i><i style="left:3%;top:70%;--s:14px"></i><i style="left:91%;top:84%"></i><i style="left:48%;top:96%;--s:14px"></i></div>
 
-<!-- attract -->
+<!-- attract: the booth -->
 <section id="attract" class="screen on">
-  <div class="logo big">strngrs</div>
-  <h1>somewhere between strangers &amp;<br>something more</h1>
-  <button class="pill pulse" id="begin">tap to <b>begin</b> <svg viewBox="0 0 40 20" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M2 10h34M28 3l8 7-8 7"/></svg></button>
-  <p class="meta" id="attractMeta">4 photos · find your match · printed for you</p>
+  <svg class="lights" id="lights" viewBox="0 0 1200 110" preserveAspectRatio="none" aria-hidden="true"></svg>
+  <div class="boothfit" id="boothfit">
+    <div class="booth" id="booth">
+      <div class="sign"><span>strngrs</span><i class="sheen"></i></div>
+      <div class="cab">
+        <div class="bside left">
+          <div class="window"><div class="sample" aria-hidden="true"><i></i><i></i><i></i><i></i><b>strngrs</b></div></div>
+          <div class="slot"></div>
+          <p class="tiny">your strip prints here</p>
+        </div>
+        <div class="door" id="door">
+          <div class="interior"><video id="peek" autoplay muted playsinline></video></div>
+          <div class="curtain l"></div><div class="curtain r"></div>
+          <div class="rod"></div>
+          <div class="floor"></div>
+          <button class="pill pulse" id="begin">tap to <b>begin</b> <svg viewBox="0 0 40 20" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M2 10h34M28 3l8 7-8 7"/></svg></button>
+        </div>
+        <div class="bside right">
+          <span class="star sway"></span>
+          <div class="note"><b>somewhere between strangers &amp; something more</b><hr><span id="attractMeta">4 photos · find your match · printed for you</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
   <p class="offline" id="offline" hidden>offline mode · no matching</p>
-  <svg class="film" viewBox="0 0 400 180" aria-hidden="true">
-    <path d="M20 170 C120 120 200 160 260 90 S360 20 420 10" stroke="#111" stroke-width="74" fill="none"/>
-    <path d="M20 170 C120 120 200 160 260 90 S360 20 420 10" stroke="#fff" stroke-width="5" stroke-dasharray="9 9" fill="none" transform="translate(0,-26)"/>
-    <path d="M20 170 C120 120 200 160 260 90 S360 20 420 10" stroke="#fff" stroke-width="5" stroke-dasharray="9 9" fill="none" transform="translate(0,26)"/>
-    <path d="M20 170 C120 120 200 160 260 90 S360 20 420 10" stroke="#eee" stroke-width="30" stroke-dasharray="44 8" fill="none" opacity=".9"/>
-  </svg>
 </section>
 
 <!-- code entry -->
@@ -65,10 +80,8 @@
     <div class="card stamp camcard">
       <div class="cam">
         <video id="video" autoplay muted playsinline></video>
-        <div id="count" hidden>
-          <svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="54" class="track"/><circle cx="60" cy="60" r="54" class="ring" id="ring"/></svg>
-          <span id="num">3</span>
-        </div>
+        <div id="count" hidden><span id="num">3</span></div>
+        <div class="rec" id="rec"><i></i>REC <span id="recT">00:00</span></div>
         <div id="shotInfo"></div>
       </div>
     </div>
@@ -77,11 +90,15 @@
 </section>
 
 <div id="flash"></div>
+<div class="curtainfx" id="curtainfx" aria-hidden="true"><div class="curtain l"></div><div class="curtain r"></div></div>
 
 <!-- developing -->
 <section id="developing" class="screen">
-  <div class="dev"><canvas id="devCanvas" width="600" height="1800"></canvas></div>
-  <p class="sub">developing your strip…</p>
+  <div class="dispenser">
+    <div class="mouth"></div>
+    <div class="feed" id="feed"><canvas id="devCanvas" width="600" height="1800"></canvas></div>
+  </div>
+  <p class="sub blink">printing your strip…</p>
 </section>
 
 <!-- reveal -->

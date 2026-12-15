@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="strngrs booth">
+<meta name="theme-color" content="#6f1718">
+<title>strngrs booth</title>
+<link rel="apple-touch-icon" href="../assets/star.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Raleway:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style id="pageStyle">@page{size:4in 6in;margin:0}</style>
+<link rel="stylesheet" href="booth.css">
+</head>
+<body>
+<div class="bg"></div>
+<div class="dots" aria-hidden="true"><i style="left:6%;top:12%"></i><i style="left:95%;top:20%;--s:16px"></i><i style="left:3%;top:70%;--s:14px"></i><i style="left:91%;top:84%"></i><i style="left:48%;top:96%;--s:14px"></i></div>
+
+<!-- attract -->
+<section id="attract" class="screen on">
+  <div class="logo big">strngrs</div>
+  <h1>somewhere between strangers &amp; something more</h1>
+  <button class="pill pulse" id="begin">tap to <b>begin</b> <svg viewBox="0 0 40 20" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M2 10h34M28 3l8 7-8 7"/></svg></button>
+  <p class="meta" id="attractMeta">4 photos · find your match · printed for you</p>
+  <p class="offline" id="offline" hidden>offline mode · no matching</p>
+  <svg class="film" viewBox="0 0 400 180" aria-hidden="true">
+    <path d="M20 170 C120 120 200 160 260 90 S360 20 420 10" stroke="#111" stroke-width="74" fill="none"/>
+    <path d="M20 170 C120 120 200 160 260 90 S360 20 420 10" stroke="#fff" stroke-width="5" stroke-dasharray="9 9" fill="none" transform="translate(0,-26)"/>
+    <path d="M20 170 C120 120 200 160 260 90 S360 20 420 10" stroke="#fff" stroke-width="5" stroke-dasharray="9 9" fill="none" transform="translate(0,26)"/>
+    <path d="M20 170 C120 120 200 160 260 90 S360 20 420 10" stroke="#eee" stroke-width="30" stroke-dasharray="44 8" fill="none" opacity=".9"/>
+  </svg>
+</section>
+
+<!-- code entry -->
+<section id="keypad" class="screen">
+  <div class="card stamp kp">
+    <span class="star"></span>
+    <h2>enter your code</h2>
+    <div class="slots" id="slots" aria-live="polite"><span></span><span></span><span></span><span></span></div>
+    <p class="kmsg" id="kmsg">it's on your strngrs ticket</p>
+    <div class="keys" id="keys"></div>
+    <div class="krow">
+      <button class="ghost" id="kback" aria-label="Back to start">cancel</button>
+      <button class="ghost" id="nocode" hidden>no code? shoot anyway</button>
+      <button class="ghost" id="kdel" aria-label="Delete">⌫ delete</button>
+    </div>
+  </div>
+</section>
+
+<!-- hello -->
+<section id="hello" class="screen">
+  <div class="hi">hi <span id="hiName"></span></div>
+  <p class="sub">let's take your strip. we're finding your someone while you pose.</p>
+</section>
+
+<!-- shooting -->
+<section id="stage" class="screen">
+  <div class="logo small">strngrs</div>
+  <div class="shootwrap">
+    <div class="card stamp camcard">
+      <div class="cam">
+        <video id="video" autoplay muted playsinline></video>
+        <div id="count" hidden>
+          <svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="54" class="track"/><circle cx="60" cy="60" r="54" class="ring" id="ring"/></svg>
+          <span id="num">3</span>
+        </div>
+        <div id="shotInfo"></div>
+      </div>
+    </div>
+    <div class="mini" id="mini"></div>
+  </div>
+</section>
+
+<div id="flash"></div>
+
+<!-- developing -->
+<section id="developing" class="screen">
+  <div class="dev"><canvas id="devCanvas" width="600" height="1800"></canvas></div>
+  <p class="sub">developing your strip…</p>
+</section>
+
+<!-- reveal -->
+<section id="reveal" class="screen">
+  <div class="revealwrap">
+    <img id="out" alt="Your strngrs print">
+    <div class="side">
+      <p class="tease" id="tease">somewhere between strangers &amp; something more…</p>
+      <div class="card stamp match" id="matchCard">
+        <span class="star"></span>
+        <p class="lbl">your match</p>
+        <div class="mname" id="mName">·</div>
+        <div class="score"><span id="mScore">0</span>%</div>
+        <p class="mnote" id="mNote"></p>
+      </div>
+      <p class="pstatus" id="pstatus"></p>
+      <div class="btns">
+        <button class="pill" id="done"><b>done</b></button>
+        <button class="ghost" id="airprint" hidden>print with AirPrint</button>
+        <button class="ghost" id="retake">retake</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- errors -->
+<section id="err" class="screen">
+  <div class="card stamp errcard">
+    <h2>camera not available</h2>
+    <p id="errMsg"></p>
+    <button class="pill" id="retryCam"><b>try again</b></button>
+  </div>
+</section>
+
+<button id="gear" aria-label="Settings (press and hold)">⚙</button>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<!-- staff settings -->
+<section id="settings" class="screen">
+  <form id="sform">
+    <h3>booth settings</h3>
+    <label>Booth key <small>(from Supabase: <code>select booth_key from booth_config</code>)</small>
+      <span class="inl"><input type="password" id="s_key" autocomplete="off"><button type="button" class="ghost" id="testKey">test</button></span></label>
+    <div class="row">
+      <label>Photos per strip<select id="s_n"><option value="3">3</option><option value="4">4</option></select></label>
+      <label>Countdown<select id="s_secs"><option value="3">3 seconds</option><option value="5">5 seconds</option><option value="10">10 seconds</option></select></label>
+    </div>
+    <div class="row">
+      <label>B&amp;W look<select id="s_look"><option value="classic">Classic</option><option value="high">High contrast</option><option value="soft">Soft</option></select></label>
+      <label>Camera<select id="s_facing"><option value="user">Front (selfie)</option><option value="environment">Back</option></select></label>
+    </div>
+    <div class="row">
+      <label>Bottom line on strip<input type="text" id="s_l3" maxlength="40"></label>
+      <label>"Not arrived" card<select id="s_card"><option value="gingham">Gingham</option><option value="cream">Plain cream (less ink)</option></select></label>
+    </div>
+    <label class="chk"><input type="checkbox" id="s_mirror"> Mirror image (recommended for front camera)</label>
+    <label class="chk"><input type="checkbox" id="s_auto"> Auto-print through the Mac print agent</label>
+    <label class="chk"><input type="checkbox" id="s_nocode"> Show "no code? shoot anyway" on the keypad</label>
+    <small>Strips this session: <span id="made">0</span> · <span id="conn">not tested</span></small>
+    <div class="btns">
+      <button type="button" id="fs" class="ghost">Full screen</button>
+      <button type="button" id="testPrint" class="ghost">Test print</button>
+      <button type="button" id="cancelS" class="ghost">Cancel</button>
+      <button type="submit" class="pill"><b>Save</b></button>
+    </div>
+  </form>
+</section>
+
+<div id="printArea"><img id="printImg" alt=""></div>
+<script type="module" src="booth.js"></script>
+</body>
+</html>

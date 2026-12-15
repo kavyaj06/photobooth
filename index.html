@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#6f1718">
+<title>strngrs · somewhere between strangers & something more</title>
+<meta name="description" content="discover your personality. find unexpected connections. meet someone who just gets you.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Raleway:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/strngrs.css">
+</head>
+<body>
+<div class="bg"></div>
+<div class="dots" id="dots"></div>
+<div id="progress" hidden><i></i></div>
+<button id="back" aria-label="Back" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+
+<main id="slides">
+  <!-- 1 · cover -->
+  <section class="slide cover" data-kind="cover">
+    <div class="logo">strngrs</div>
+    <h1>somewhere between strangers &amp; something more</h1>
+    <p class="tag">discover your personality. find unexpected connections. meet someone who just gets you.</p>
+    <button class="pill" data-go="next">see what <b>unfolds</b> <svg viewBox="0 0 40 20" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M2 10h34M28 3l8 7-8 7"/></svg></button>
+    <p class="meta">25 QUESTIONS · 5–7 MINUTES</p>
+  </section>
+
+  <!-- 2 · first, the basics -->
+  <section class="slide" data-kind="basics">
+    <form class="card wavy" id="basics" onsubmit="return false" novalidate>
+      <h2>first, the basics</h2>
+      <label class="q">what should we call you? <input class="line" id="name" name="name" autocomplete="given-name" maxlength="40" enterkeyhint="next"></label>
+      <label class="q">how old are you? <input class="agebox" id="age" name="age" inputmode="numeric" pattern="[0-9]*" maxlength="2" enterkeyhint="next"></label>
+      <p class="q" id="genderQ">how do you identify?</p>
+      <div class="opts" role="radiogroup" aria-labelledby="genderQ" id="gender"></div>
+      <span class="star" style="right:8%;bottom:10%"></span>
+    </form>
+  </section>
+
+  <!-- 3–27 · statements are inserted here by form.js -->
+
+  <!-- 28 · preferences -->
+  <section class="slide" data-kind="prefs">
+    <div class="prefs">
+      <p class="q" id="seekQ">who would you like to be matched with?</p>
+      <div class="opts" id="seeking" role="group" aria-labelledby="seekQ"></div>
+      <p class="q" id="igQ">can we share your Instagram ID with your match?</p>
+      <div class="opts" role="radiogroup" aria-labelledby="igQ">
+        <label class="opt"><input type="radio" name="igshare" value="yes"><span class="box"></span><span class="lbl">yes</span></label>
+        <label class="opt"><input type="radio" name="igshare" value="no"><span class="box"></span><span class="lbl">no</span></label>
+      </div>
+      <label class="ig off" id="igRow">if yes, share your ID: <input id="ig" maxlength="31" autocomplete="off" autocapitalize="off" spellcheck="false" disabled></label>
+      <label class="opt consent"><input type="checkbox" id="photoOk"><span class="box"></span><span>I understand that my photograph will be used with the STRNGRS booth during the event.</span></label>
+      <label class="opt consent"><input type="checkbox" id="termsOk"><span class="box"></span><span>Agree to our <a href="#terms" id="termsLink">Terms &amp; Conditions and Privacy Policy.</a></span></label>
+    </div>
+  </section>
+
+  <!-- 30 · submit -->
+  <section class="slide submit" data-kind="submit">
+    <div class="logo">strngrs</div>
+    <h2>follow us at</h2>
+    <div class="glow">@strngrs.booth</div>
+    <button class="pill" id="submitBtn"><b>submit</b> <svg viewBox="0 0 40 20" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M2 10h34M28 3l8 7-8 7"/></svg></button>
+  </section>
+
+  <!-- after submit: booth code -->
+  <section class="slide done" data-kind="done">
+    <div class="logo">strngrs</div>
+    <div class="card stamp ticket">
+      <span class="star"></span>
+      <p>hi <b id="doneName"></b>, your booth code is</p>
+      <div class="code" id="doneCode">····</div>
+      <p>show this at the <b>strngrs</b> booth.<br>we'll find your someone while you pose.</p>
+    </div>
+    <div class="actions">
+      <button class="pill" id="saveTicket"><b>save ticket</b></button>
+    </div>
+    <button class="link" id="startOver">not you? start over</button>
+  </section>
+</main>
+
+<button class="pill" id="next" hidden><b>next</b> <svg viewBox="0 0 40 20" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M2 10h34M28 3l8 7-8 7"/></svg></button>
+
+<svg class="film" id="film" viewBox="0 0 400 180" aria-hidden="true" hidden>
+  <defs><pattern id="holes" width="22" height="30" patternUnits="userSpaceOnUse"><rect width="22" height="30" fill="#111"/><rect x="6" y="6" width="10" height="7" rx="2" fill="#fff"/><rect x="6" y="17" width="10" height="7" rx="2" fill="#fff"/></pattern></defs>
+  <path d="M20 170 C120 120 200 160 260 90 S360 20 420 10" stroke="#111" stroke-width="74" fill="none"/>
+  <path d="M20 170 C120 120 200 160 260 90 S360 20 420 10" stroke="#fff" stroke-width="5" stroke-dasharray="9 9" fill="none" transform="translate(0,-26)"/>
+  <path d="M20 170 C120 120 200 160 260 90 S360 20 420 10" stroke="#fff" stroke-width="5" stroke-dasharray="9 9" fill="none" transform="translate(0,26)"/>
+  <path d="M20 170 C120 120 200 160 260 90 S360 20 420 10" stroke="#eee" stroke-width="30" stroke-dasharray="44 8" fill="none" opacity=".9"/>
+</svg>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<div id="terms" hidden role="dialog" aria-modal="true" aria-label="Terms & Conditions">
+  <div class="card stamp">
+    <button class="close" aria-label="Close">×</button>
+    <div class="scroll">
+      <h2>STRNGRS</h2>
+      <h3 style="margin-top:0">Terms &amp; Conditions</h3>
+      <p><b>Last Updated:</b> 20 December 2026</p>
+      <p>Welcome to STRNGRS!</p>
+      <p>STRNGRS is an interactive social experience designed to help people discover meaningful connections with other attendees at the same event through a personality-based compatibility questionnaire.</p>
+      <p>By participating in STRNGRS, you acknowledge that you have read, understood, and agreed to the following Terms &amp; Conditions.</p>
+      <h3>1. Eligibility</h3>
+      <ul><li>Participation is open to individuals aged 18 years and above.</li><li>Participants must provide accurate and truthful information during registration.</li><li>Each participant must complete their own questionnaire.</li><li>STRNGRS reserves the right to restrict participation if inaccurate or misleading information is provided.</li></ul>
+      <h3>2. Information Collection</h3>
+      <p>To facilitate the STRNGRS experience, we may collect the following information:</p>
+      <ul><li>Name</li><li>Age</li><li>Gender</li><li>Questionnaire responses</li><li>Profile photograph, where applicable</li><li>Consent and participation preferences</li></ul>
+      <p>Participants are responsible for ensuring that the information they submit is accurate.</p>
+      <h3>3. Compatibility &amp; Matching</h3>
+      <ul><li>STRNGRS uses responses submitted through its questionnaire to identify potential compatibility between participants.</li><li>Compatibility results are generated using an internal matching system and are intended solely for entertainment and social interaction.</li><li>STRNGRS does not guarantee that a match will result in a friendship, relationship, or any form of personal connection.</li><li>Matching results are subjective and should not be considered psychological assessments or professional personality evaluations.</li><li>STRNGRS reserves the right to modify its matching methodology when necessary.</li></ul>
+      <h3>4. Photographs &amp; Match Information</h3>
+      <ul><li>Photographs and selected information may be displayed as part of the STRNGRS matching experience, subject to the relevant participant's consent.</li><li>Participants must not photograph, screenshot, distribute, or misuse another participant's personal information without their permission.</li><li>STRNGRS will not intentionally disclose private questionnaire responses to other participants.</li><li>Participants are expected to respect the privacy and personal boundaries of others.</li></ul>
+      <h3>5. Consent &amp; Participation</h3>
+      <ul><li>Participation in the matching experience is voluntary.</li><li>Participants will be asked to indicate whether they are comfortable being matched with and potentially meeting another participant.</li><li>Participants may decline a suggested match or choose not to interact with another individual.</li><li>No participant is obligated to initiate or continue a conversation with anyone.</li><li>Consent to participate does not automatically imply consent to photography, publicity, or external sharing of personal information.</li></ul>
+      <h3>6. Data Privacy &amp; Security</h3>
+      <ul><li>Information collected through STRNGRS will be used for registration, compatibility matching, and facilitating the event experience.</li><li>Personal information will not be sold to third parties.</li><li>Access to participant information will be restricted to authorised members of the STRNGRS team who require it to operate the experience.</li><li>Reasonable measures will be taken to protect collected information against unauthorised access, disclosure, or misuse.</li><li>Participant information will be retained only for the period necessary to fulfil the purposes for which it was collected, subject to applicable legal requirements.</li><li>Participants may contact the STRNGRS team to request access to, correction of, or deletion of their personal information, subject to applicable law.</li></ul>
+      <h3>7. Participant Conduct</h3>
+      <p>All participants are expected to:</p>
+      <ul><li>Treat other attendees with respect and consideration.</li><li>Respect personal boundaries and individual choices.</li><li>Avoid harassment, intimidation, discrimination, or unwanted advances.</li><li>Refrain from misusing another participant's information or photograph.</li><li>Report inappropriate behaviour to the event organisers.</li></ul>
+      <p>STRNGRS reserves the right to restrict or terminate participation in cases of misconduct.</p>
+      <h3>8. Limitation of Responsibility</h3>
+      <ul><li>STRNGRS acts as a platform for facilitating social interactions and does not guarantee the behaviour, intentions, or identity of other participants.</li><li>Participants are responsible for exercising their own judgement when interacting with others.</li><li>STRNGRS is not responsible for personal interactions, disagreements, or circumstances arising from connections made through the experience, except where liability cannot be excluded under applicable law.</li><li>Participants are encouraged to exercise reasonable caution when sharing personal information or meeting individuals.</li></ul>
+      <h3>9. Changes to the Terms</h3>
+      <p>STRNGRS reserves the right to update or modify these Terms &amp; Conditions when necessary. Any revised terms will be communicated through the appropriate platform or event channel.</p>
+      <h3>10. Contact</h3>
+      <p>For questions, concerns, or requests relating to these Terms &amp; Conditions or personal information, participants may contact:</p>
+      <p><b>STRNGRS Team</b><br>Email: <a href="mailto:strngrs.booth@gmail.com" style="color:inherit">strngrs.booth@gmail.com</a></p>
+      <hr style="border:0;border-top:1px solid currentColor;opacity:.3">
+      <p>By proceeding with participation, you acknowledge that you have read and understood these Terms &amp; Conditions and agree to participate in the STRNGRS experience accordingly.</p>
+    </div>
+  </div>
+</div>
+
+<script type="module" src="js/form.js"></script>
+</body>
+</html>

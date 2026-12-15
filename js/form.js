@@ -69,7 +69,7 @@ function go(i, focus = true) {
   $('#progress').hidden = i === 0 || kind === 'done';
   $('#progress i').style.width = (i / IDX.submit * 100) + '%';
   $('#next').hidden = !(kind === 'basics' || kind === 'prefs' || (kind === 'stmt' && S.answers[+slides[i].dataset.q] != null));
-  $('#film').hidden = kind !== 'submit';
+  $('#film').toggleAttribute('hidden', kind !== 'submit');
   $('#dots').hidden = !(kind === 'basics' || kind === 'prefs');
   document.body.className = 'k-' + kind;
   if (focus && kind === 'basics' && !S.name) setTimeout(() => $('#name').focus({ preventScroll: true }), 450);

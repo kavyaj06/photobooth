@@ -71,6 +71,7 @@ function go(i, focus = true) {
   $('#next').hidden = !(kind === 'basics' || kind === 'prefs' || (kind === 'stmt' && S.answers[+slides[i].dataset.q] != null));
   $('#film').hidden = kind !== 'submit';
   $('#dots').hidden = !(kind === 'basics' || kind === 'prefs');
+  document.body.className = 'k-' + kind;
   if (focus && kind === 'basics' && !S.name) setTimeout(() => $('#name').focus({ preventScroll: true }), 450);
 }
 const toast = (msg) => { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 2600); };

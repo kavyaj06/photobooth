@@ -137,3 +137,14 @@ input{font:inherit}
   .slide>.logo{font-size:34px}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+/* fixes from browser testing */
+.film[hidden]{display:none}
+.submit>.logo,.done>.logo{left:clamp(76px,6vw,96px)}
+.stamp.ticket{height:auto}
+@media (max-width:640px){
+  .stamp.ticket{height:auto}
+  body.k-prefs .dots{display:none}
+}
+#terms h3{text-align:left;max-width:none}
+.cover h1{max-width:none}

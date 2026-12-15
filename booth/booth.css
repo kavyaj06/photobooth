@@ -143,3 +143,7 @@ h1{font-weight:700;font-size:clamp(28px,3.6vw,48px);text-align:center;margin:0 0
   #printArea img{display:block;width:4in;height:6in}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* fixes from browser testing */
+@media (orientation:landscape){ .cam{width:min(calc(100vw - 360px),calc((100dvh - 120px) * 1.5))} }
+#attract h1{max-width:none}

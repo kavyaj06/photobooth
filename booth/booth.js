@@ -5,7 +5,7 @@ import qrcode from './vendor/qrcode.mjs';
 
 const $ = s => document.querySelector(s);
 const video = $('#video');
-const DEF = { key: '', n: 4, secs: 3, look: 'vintage', cam: 'auto', mirror: true, auto: true, nocode: true, l3: '31 · 12 · 2026' };
+const DEF = { key: '', n: 4, secs: 3, look: 'vintage', cam: 'auto', camLabel: '', mirror: true, auto: true, nocode: true, l3: '31 · 12 · 2026' };
 // built-in iPad/Mac cameras; anything else (a USB webcam or capture card) counts as external
 const BUILTIN = /front|back|facetime|built-?in|desk view|ultra wide|telephoto|true ?depth/i;
 const LOOKS = ['vintage', 'mono', 'color'];
@@ -137,7 +137,10 @@ async function camConstraint() {
   const devs = await videoInputs().catch(() => []);
   if (S.cam !== 'auto') {
     if (devs.some(d => d.deviceId === S.cam)) return { deviceId: { exact: S.cam } };
-    toast('that camera isn\'t connected, using auto');
+    // Safari can hand out a new id for the same camera: find it again by its name
+    const same = S.camLabel && devs.find(d => d.label === S.camLabel);
+    if (same) { S.cam = same.deviceId; save(); return { deviceId: { exact: same.deviceId } }; }
+    toast((S.camLabel || 'that camera') + ' isn\'t connected, using auto');
   }
   const ext = devs.find(d => d.label && !BUILTIN.test(d.label));
   return ext ? { deviceId: { exact: ext.deviceId } } : { facingMode: 'user' };
@@ -155,12 +158,16 @@ async function startCam(announce) {
       const cur = stream.getVideoTracks()[0].getSettings().deviceId;
       if (ext && ext.deviceId !== cur) return startCam(true);
     }
-    camLabel = stream.getVideoTracks()[0].label || 'camera';
+    const track = stream.getVideoTracks()[0];
+    camLabel = track.label || 'camera';
+    // a cable knocked loose doesn't always fire devicechange: restart when the track dies
+    track.addEventListener('ended', () => { if (stream && stream.getVideoTracks()[0] === track) { if (busy) camPending = true; else startCam(true); } });
     video.srcObject = stream;
     $('#peek').srcObject = stream; $('#peek').play().catch(() => {});
     $('#peek').style.transform = S.mirror ? 'scaleX(-1)' : 'none';
     await video.play().catch(() => {});
-    if (announce) toast('using ' + camLabel);
+    if (announce || !startCam.said) toast('using ' + camLabel);
+    startCam.said = true;
     if ($('#err').classList.contains('on')) home();
   } catch (e) {
     camErr(e && e.name === 'NotAllowedError'
@@ -591,9 +598,10 @@ async function fillCams() {
   const sel = $('#s_cam');
   sel.querySelectorAll('option.dev').forEach(o => o.remove());
   const devs = await videoInputs().catch(() => []);
-  devs.forEach((d, i) => { const o = document.createElement('option'); o.className = 'dev'; o.value = d.deviceId; o.textContent = (d.label || 'Camera ' + (i + 1)) + (d.label && !BUILTIN.test(d.label) ? ' (external)' : ''); sel.appendChild(o); });
+  devs.forEach((d, i) => { const o = document.createElement('option'); o.className = 'dev'; o.value = d.deviceId; o.dataset.label = d.label; o.textContent = (d.label || 'Camera ' + (i + 1)) + (d.label && !BUILTIN.test(d.label) ? ' (external)' : ''); sel.appendChild(o); });
   sel.value = S.cam; if (sel.value !== S.cam) sel.value = 'auto';
-  $('#camName').textContent = camLabel ? '· now: ' + camLabel : '';
+  const st = stream && stream.getVideoTracks()[0] ? stream.getVideoTracks()[0].getSettings() : {};
+  $('#camName').textContent = camLabel ? '· now: ' + camLabel + (st.width ? ' · ' + st.width + '×' + st.height : '') : '';
 }
 function openSettings() {
   FIELDS.forEach(k => { if (k !== 'cam') $('#s_' + k).value = S[k]; });
@@ -609,6 +617,7 @@ $('#sform').addEventListener('submit', e => {
   const oldCam = S.cam;
   FIELDS.forEach(k => S[k] = $('#s_' + k).value.trim ? $('#s_' + k).value.trim() : $('#s_' + k).value);
   S.n = +S.n; S.secs = +S.secs;
+  const camOpt = $('#s_cam').selectedOptions[0]; S.camLabel = camOpt && camOpt.dataset.label || '';
   S.mirror = $('#s_mirror').checked; S.auto = $('#s_auto').checked; S.nocode = $('#s_nocode').checked;
   save(); applyLook(); closeSettings(); home();
   if (S.cam !== oldCam) startCam(true);

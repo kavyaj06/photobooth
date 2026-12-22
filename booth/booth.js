@@ -514,6 +514,7 @@ async function finish(shots) {
   reveal(m);
   queuePrint();
 }
+function showSayHi(text) { $('#gnText').textContent = text; $('#qr').innerHTML = qrSvg(sayHiUrl(guest.code)); $('#getNote').hidden = false; }
 const sayHiUrl = code => 'https://ig.me/m/strngrs.booth?text=' + encodeURIComponent(`hi strngrs! my code is ${code} ✦`);
 function qrSvg(url, cell = 4) { const q = qrcode(0, 'M'); q.addData(url); q.make(); return q.createSvgTag(cell, 2); }
 
@@ -544,7 +545,7 @@ async function reveal(m) {
     ? `<b>${nm} left a strip for you on the wall.</b> grab it, and pin your second strip for them.`
     : `<b>pin your second strip on the wall for ${nm}.</b> when they come, they'll leave one for you.`;
   $('#wallMsg').hidden = false;
-  if (!m.shot && guest.contact_ok) { $('#qr').innerHTML = qrSvg(sayHiUrl(guest.code)); $('#getNote').hidden = false; }
+  if (!m.shot) showSayHi("scan to say hi on instagram, and we'll let you know when their strip is on the wall");
   $('#matchCard').classList.add('on'); beep(880, .12, .15); setTimeout(() => beep(1320, .2, .15), 140);
   const el = $('#mScore'), t0 = performance.now();
   const tick = (t) => { const k = Math.min(1, (t - t0) / 1200); el.textContent = Math.round(m.score * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(tick); };
@@ -557,7 +558,8 @@ $('#nextQ').addEventListener('click', async e => {
   $('#nextQ').querySelectorAll('button').forEach(x => x.disabled = true);
   try { if (online()) await rpc('booth_next_event', { p_key: S.key, p_code: guest.code, p_yes: yes }); } catch (err) { console.warn('next_event', err); }
   const t = $('#nextThanks');
-  t.textContent = yes ? (guest.contact_ok ? 'lovely. we\'ll message you on instagram before the next one 🖤' : 'lovely. follow @strngrs.booth to hear about the next one 🖤') : 'no worries. enjoy the night ✦';
+  t.textContent = yes ? 'lovely. you\'re on the list for the next one 🖤' : 'no worries. enjoy the night ✦';
+  if (yes) showSayHi("scan to say hi on instagram, and we'll message you about the next strngrs");
   t.hidden = false;
 });
 
@@ -636,7 +638,7 @@ $('#testPrint').addEventListener('click', async () => {
   const x = c.getContext('2d'); const g = x.createLinearGradient(0, 0, 1080, 720);
   g.addColorStop(0, '#222'); g.addColorStop(1, '#ddd'); x.fillStyle = g; x.fillRect(0, 0, 1080, 720);
   x.fillStyle = '#fff'; x.font = F(800, 120); x.textAlign = 'center'; x.fillText('TEST', 540, 400);
-  guest = { code: null, name: 'test', ig: null, contact_ok: false, match: { code: 'K7MX', name: 'someone', score: 91, ig: 'strngrs.booth', note: 'this is what a note from your match looks like ✦', shot: false } };
+  guest = { code: null, name: 'test', ig: null, match: { code: 'K7MX', name: 'someone', score: 91, ig: 'strngrs.booth', note: 'this is what a note from your match looks like ✦', shot: false } };
   closeSettings();
   const shots = Array(S.n).fill(c);
   const mine = await buildStrip(shots, { name: 'test', matchName: 'someone', score: 91 });

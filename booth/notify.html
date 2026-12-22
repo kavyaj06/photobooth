@@ -56,7 +56,7 @@
 </head>
 <body>
 <header><h1>notify <small>staff</small></h1><span class="meta" id="meta"></span></header>
-<p class="tip">when a guest's match shoots, they show up here. tap <b>copy</b>, then <b>open chat</b>, paste and send, then tick <b>sent</b>. space them out a little: instagram limits lots of fast messages to people who don't follow you.</p>
+<p class="tip">when a guest's match shoots, they show up here. tap <b>copy</b>, then <b>open chat</b>, paste and send, then tick <b>sent</b>. no instagram ID? look in our inbox for their "say hi" message with the code shown. nobody to message? just tick sent. space them out a little: instagram limits lots of fast messages to people who don't follow you.</p>
 
 <form class="key" id="keyForm" hidden>
   <p>enter the booth key (the same one as in the booth settings).</p>
@@ -99,12 +99,12 @@ function ping() {
 function rowHtml(r, isNew) {
   const sent = !!r.sent;
   return `<div class="row${isNew ? ' new' : ''}" data-id="${r.id}">
-    <p class="who"><b>${esc(low(r.name))}</b><span class="ig">@${esc(r.ig)}</span><span class="t">${esc(time(sent ? r.sent : r.created))}</span></p>
+    <p class="who"><b>${esc(low(r.name))}</b><span class="ig">${r.ig ? '@' + esc(r.ig) : 'look for “my code is ' + esc(r.code) + '”'}</span><span class="t">${esc(time(sent ? r.sent : r.created))}</span></p>
     <p class="from">from ${esc(low(r.from_name))}${r.score ? ' · ' + r.score + '%' : ''} · #${esc(r.code)}</p>
     <p class="msg">${esc(text(r))}</p>
     <div class="btns">
       <button class="copy" data-act="copy">copy</button>
-      <a class="open" href="https://ig.me/m/${encodeURIComponent(r.ig)}" target="_blank" rel="noopener">open chat</a>
+      <a class="open" href="${r.ig ? 'https://ig.me/m/' + encodeURIComponent(r.ig) : 'https://www.instagram.com/direct/inbox/'}" target="_blank" rel="noopener">${r.ig ? 'open chat' : 'open inbox'}</a>
       <button class="done" data-act="${sent ? 'undo' : 'done'}">${sent ? 'undo' : 'sent ✓'}</button>
     </div></div>`;
 }

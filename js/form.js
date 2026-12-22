@@ -38,7 +38,7 @@ const DOTS = [[9, 8, 22], [97, 17, 20], [3, 47, 16], [92, 35, 18], [4, 78, 20], 
 $('#dots').innerHTML = DOTS.map(([x, y, s]) => `<i style="left:${x}%;top:${y}%;--s:${s}px"></i>`).join('');
 
 /* ---------- state ---------- */
-let S = { name: '', age: '', gender: '', answers: Array(STATEMENTS.length).fill(null), seeking: [], igshare: '', ig: '', photoOk: false, termsOk: false, note: '', contact: '' };
+let S = { name: '', age: '', gender: '', answers: Array(STATEMENTS.length).fill(null), seeking: [], igshare: '', ig: '', photoOk: false, termsOk: false, note: '' };
 try { const d = JSON.parse(localStorage.getItem(DRAFT) || 'null'); if (d && Array.isArray(d.answers) && d.answers.length === STATEMENTS.length) S = { ...S, ...d }; } catch (e) {}
 const persist = () => { try { localStorage.setItem(DRAFT, JSON.stringify(S)); } catch (e) {} };
 
@@ -47,8 +47,8 @@ function paint() {
   $$('input[name=gender]').forEach(r => r.checked = r.value === S.gender);
   $$('input[name=seeking]').forEach(c => c.checked = S.seeking.includes(c.value));
   $$('input[name=igshare]').forEach(r => r.checked = r.value === S.igshare);
-  $('#ig').value = S.ig; $('#ig2').value = S.ig; $('#photoOk').checked = S.photoOk; $('#termsOk').checked = S.termsOk;
-  $('#note').value = S.note; $$('input[name=contact]').forEach(r => r.checked = r.value === S.contact);
+  $('#ig').value = S.ig; $('#photoOk').checked = S.photoOk; $('#termsOk').checked = S.termsOk;
+  $('#note').value = S.note;
   syncIg(); syncNote();
   $$('[data-kind=stmt]').forEach(s => {
     const v = S.answers[+s.dataset.q];
@@ -58,8 +58,6 @@ function paint() {
 function syncIg() {
   const on = S.igshare === 'yes';
   $('#igRow').classList.toggle('off', !on); $('#ig').disabled = !on;
-  const on2 = S.contact === 'yes';
-  $('#igRow2').classList.toggle('off', !on2); $('#ig2').disabled = !on2;
 }
 function syncNote() {
   const n = [...S.note].length, c = $('#noteCount');
@@ -108,8 +106,6 @@ const igOk = v => /^[A-Za-z0-9._]{1,30}$/.test(igClean(v));
 function checkNote() {
   if (!S.note.trim()) return ['#note', 'write a little note for your match'];
   if ([...S.note.trim()].length > NOTE_MAX) return ['#note', `keep it under ${NOTE_MAX} characters`];
-  if (!S.contact) return ['[name=contact]', 'can we message you on instagram? pick yes or no'];
-  if (S.contact === 'yes' && !igOk(S.ig)) return ['#ig2', 'add your Instagram ID so we can message you'];
   return null;
 }
 function fail([sel, msg]) {
@@ -138,10 +134,8 @@ $('#age').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventD
 $$('input[name=gender]').forEach(r => r.addEventListener('change', () => { S.gender = r.value; persist(); }));
 $$('input[name=seeking]').forEach(c => c.addEventListener('change', () => { S.seeking = $$('input[name=seeking]:checked').map(x => x.value); persist(); }));
 $$('input[name=igshare]').forEach(r => r.addEventListener('change', () => { S.igshare = r.value; syncIg(); persist(); if (r.value === 'yes') $('#ig').focus(); }));
-$('#ig').addEventListener('input', e => { S.ig = e.target.value; $('#ig2').value = S.ig; persist(); });
-$('#ig2').addEventListener('input', e => { S.ig = e.target.value; $('#ig').value = S.ig; persist(); });
+$('#ig').addEventListener('input', e => { S.ig = e.target.value; persist(); });
 $('#note').addEventListener('input', e => { S.note = e.target.value; syncNote(); persist(); });
-$$('input[name=contact]').forEach(r => r.addEventListener('change', () => { S.contact = r.value; syncIg(); persist(); if (r.value === 'yes' && !igOk(S.ig)) $('#ig2').focus(); }));
 $('#photoOk').addEventListener('change', e => { S.photoOk = e.target.checked; persist(); });
 $('#termsOk').addEventListener('change', e => { S.termsOk = e.target.checked; persist(); });
 
@@ -183,8 +177,8 @@ $('#submitBtn').addEventListener('click', async () => {
   try {
     const res = await rpc('register', { p: {
       name: S.name.trim(), age: parseInt(S.age, 10), gender: S.gender, answers: S.answers,
-      seeking: S.seeking, ig_share: S.igshare === 'yes', contact_ok: S.contact === 'yes',
-      ig: (S.igshare === 'yes' || S.contact === 'yes') ? igClean(S.ig) : null,
+      seeking: S.seeking, ig_share: S.igshare === 'yes',
+      ig: S.igshare === 'yes' ? igClean(S.ig) : null,
       note: S.note.trim(), photo_ok: S.photoOk, terms_ok: S.termsOk,
     } });
     const saved = { code: res.code, name: S.name.trim() };

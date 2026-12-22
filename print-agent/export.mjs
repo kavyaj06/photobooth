@@ -1,7 +1,7 @@
 // Follow-up list for Instagram messages after the event:
 //   cd print-agent && npm run export   → strngrs-guests.csv, one row per guest
-// ig is only known for guests who shared it with their match; find the others in the inbox by their
-// "hi strngrs! my code is XXXX" message.
+// ig = shared with their match, or given (optionally) on the note page. For the rest, find their
+// "hi strngrs! my code is XXXX" message in the inbox.
 // Each row has a ready-to-paste message for that guest's situation (edit the drafts in export-rows.mjs).
 import { createClient } from '@supabase/supabase-js';
 import { writeFile } from 'node:fs/promises';

@@ -68,6 +68,11 @@
         <textarea id="note" maxlength="280" rows="4" aria-labelledby="noteQ" placeholder="something only a stranger should know…"></textarea>
         <span class="count" id="noteCount" aria-live="polite">0/280</span>
       </div>
+      <!-- only for guests who didn't share their instagram on the prefs page; never shown to the match -->
+      <div class="ignote" id="igNoteBox" hidden>
+        <label class="ig">your instagram ID <span class="optional">(optional)</span> <input id="igNote" maxlength="31" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="@"></label>
+        <p class="hint">so we can tell you when your stranger leaves their strip on the wall. only the strngrs team sees it.</p>
+      </div>
     </div>
   </section>
 

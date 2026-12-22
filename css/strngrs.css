@@ -188,3 +188,6 @@ a.glow:focus-visible{outline:2px dashed var(--cream);outline-offset:6px;border-r
 }
 .sayhi [hidden]{display:none}
 .notecard h3{max-width:none}
+/* optional instagram on the note page */
+.ignote[hidden]{display:none}
+.notecard .ig .optional{font-weight:500;opacity:.65}

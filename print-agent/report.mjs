@@ -7,9 +7,16 @@ const { SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY } = process.env;
 if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) { console.error('Missing SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY in .env'); process.exit(1); }
 const db = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } });
 
-const { data: guests, error } = await db.from('guests').select('code,name,gender,seeking,answers').order('created_at');
+const { data: guests, error } = await db.from('guests').select('code,name,gender,seeking,answers,note').order('created_at');
 if (error) { console.error(error.message); process.exit(1); }
-if (guests.length < 2) { console.log(`${guests.length} guest(s) so far, need at least 2.`); process.exit(0); }
+// test run: the questionnaire's suggestion box is stored in the note column
+function feedback() {
+  const fb = guests.filter(g => g.note && g.note !== '(no feedback)');
+  console.log(`FEEDBACK (${fb.length} of ${guests.length})`);
+  for (const g of fb) console.log(`  ${g.name.split(/\s+/)[0].toLowerCase()}: ${g.note.replace(/\s+/g, ' ')}`);
+  console.log('');
+}
+if (guests.length < 2) { console.log(`${guests.length} guest(s) so far, need at least 2 to pair.\n`); feedback(); process.exit(0); }
 
 // same rule as strngrs_accepts / strngrs_eligible in SQL
 const accepts = (seeking, g) => seeking.includes('everyone') || seeking.includes('prefer not to say') || (g !== 'prefer not to say' && seeking.includes(g));
@@ -70,3 +77,4 @@ if (edges.length) {
   if (capped) console.log(`  ${capped} pairing(s) hit the 60% floor or 99% ceiling`);
 }
 console.log('');
+feedback();

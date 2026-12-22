@@ -191,3 +191,9 @@ a.glow:focus-visible{outline:2px dashed var(--cream);outline-offset:6px;border-r
 /* optional instagram on the note page */
 .ignote[hidden]{display:none}
 .notecard .ig .optional{font-weight:500;opacity:.65}
+
+/* TEST RUN: thank-you + follow on the done slide (remove with the REAL EVENT restore) */
+.done>h2{font-weight:700;font-size:clamp(28px,3.4vw,50px);margin:0 0 .3em;text-align:center}
+.done>h2:first-of-type{margin-top:auto}
+.done>a.glow{margin-bottom:auto}
+.done>.thanks{font-size:clamp(16px,1.6vw,20px);margin:0 0 2.4em;opacity:.92;text-align:center}

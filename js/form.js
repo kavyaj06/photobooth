@@ -4,7 +4,11 @@ import { rpc, configured } from './config.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-const DRAFT = 'strngrs-draft', SAVED = 'strngrs-code';
+// TEST RUN (friends, before the event): suggestion box instead of the note, thank-you instead of
+// the booth code. Set to false for the event and restore the REAL EVENT blocks in index.html.
+const TEST_RUN = true;
+// separate keys, so phones that did the test run start fresh at the real launch
+const DRAFT = TEST_RUN ? 'strngrs-test-draft' : 'strngrs-draft', SAVED = TEST_RUN ? 'strngrs-test-code' : 'strngrs-code';
 
 /* ---------- build the 25 statement slides ---------- */
 const basics = $('[data-kind=basics]');
@@ -38,7 +42,7 @@ const DOTS = [[9, 8, 22], [97, 17, 20], [3, 47, 16], [92, 35, 18], [4, 78, 20], 
 $('#dots').innerHTML = DOTS.map(([x, y, s]) => `<i style="left:${x}%;top:${y}%;--s:${s}px"></i>`).join('');
 
 /* ---------- state ---------- */
-let S = { name: '', age: '', gender: '', answers: Array(STATEMENTS.length).fill(null), seeking: [], igshare: '', ig: '', photoOk: false, termsOk: false, note: '', igNote: '' };
+let S = { name: '', age: '', gender: '', answers: Array(STATEMENTS.length).fill(null), seeking: [], igshare: '', ig: '', photoOk: false, termsOk: false, note: '', igNote: '', feedback: '' };
 try { const d = JSON.parse(localStorage.getItem(DRAFT) || 'null'); if (d && Array.isArray(d.answers) && d.answers.length === STATEMENTS.length) S = { ...S, ...d }; } catch (e) {}
 const persist = () => { try { localStorage.setItem(DRAFT, JSON.stringify(S)); } catch (e) {} };
 
@@ -47,8 +51,10 @@ function paint() {
   $$('input[name=gender]').forEach(r => r.checked = r.value === S.gender);
   $$('input[name=seeking]').forEach(c => c.checked = S.seeking.includes(c.value));
   $$('input[name=igshare]').forEach(r => r.checked = r.value === S.igshare);
-  $('#ig').value = S.ig; $('#igNote').value = S.igNote; $('#photoOk').checked = S.photoOk; $('#termsOk').checked = S.termsOk;
-  $('#note').value = S.note;
+  $('#ig').value = S.ig; $('#photoOk').checked = S.photoOk; $('#termsOk').checked = S.termsOk;
+  if ($('#igNote')) $('#igNote').value = S.igNote;
+  if ($('#note')) $('#note').value = S.note;
+  if ($('#feedback')) $('#feedback').value = S.feedback;
   syncIg(); syncNote();
   $$('[data-kind=stmt]').forEach(s => {
     const v = S.answers[+s.dataset.q];
@@ -59,10 +65,11 @@ function syncIg() {
   const on = S.igshare === 'yes';
   $('#igRow').classList.toggle('off', !on); $('#ig').disabled = !on;
   // the note page asks (optionally) only if they didn't already give it on the prefs page
-  $('#igNoteBox').hidden = on;
+  if ($('#igNoteBox')) $('#igNoteBox').hidden = on;
 }
 function syncNote() {
-  const n = [...S.note].length, c = $('#noteCount');
+  const n = [...(TEST_RUN ? S.feedback : S.note)].length, c = $(TEST_RUN ? '#feedbackCount' : '#noteCount');
+  if (!c) return;
   c.textContent = `${n}/${NOTE_MAX}`; c.classList.toggle('full', n >= NOTE_MAX);
 }
 
@@ -79,7 +86,7 @@ function go(i, focus = true) {
   $('#next').hidden = !(kind === 'basics' || kind === 'prefs' || kind === 'note' || (kind === 'stmt' && S.answers[+slides[i].dataset.q] != null));
   $('#film').toggleAttribute('hidden', kind !== 'submit');
   $('#dots').hidden = !(kind === 'basics' || kind === 'prefs');
-  if (focus && kind === 'note' && !S.note) setTimeout(() => $('#note').focus({ preventScroll: true }), 450);
+  if (focus && kind === 'note' && !(TEST_RUN ? S.feedback : S.note)) setTimeout(() => $(TEST_RUN ? '#feedback' : '#note').focus({ preventScroll: true }), 450);
   document.body.className = 'k-' + kind;
   if (focus && kind === 'basics' && !S.name) setTimeout(() => $('#name').focus({ preventScroll: true }), 450);
 }
@@ -106,6 +113,7 @@ function checkPrefs() {
 }
 const igOk = v => /^[A-Za-z0-9._]{1,30}$/.test(igClean(v));
 function checkNote() {
+  if (TEST_RUN) return [...S.feedback.trim()].length > NOTE_MAX ? ['#feedback', `keep it under ${NOTE_MAX} characters`] : null;
   if (!S.note.trim()) return ['#note', 'write a little note for your match'];
   if ([...S.note.trim()].length > NOTE_MAX) return ['#note', `keep it under ${NOTE_MAX} characters`];
   if (S.igshare !== 'yes' && S.igNote.trim() && !igOk(S.igNote)) return ['#igNote', 'that Instagram ID doesn\'t look right (or leave it empty)'];
@@ -138,8 +146,9 @@ $$('input[name=gender]').forEach(r => r.addEventListener('change', () => { S.gen
 $$('input[name=seeking]').forEach(c => c.addEventListener('change', () => { S.seeking = $$('input[name=seeking]:checked').map(x => x.value); persist(); }));
 $$('input[name=igshare]').forEach(r => r.addEventListener('change', () => { S.igshare = r.value; syncIg(); persist(); if (r.value === 'yes') $('#ig').focus(); }));
 $('#ig').addEventListener('input', e => { S.ig = e.target.value; persist(); });
-$('#igNote').addEventListener('input', e => { S.igNote = e.target.value; persist(); });
-$('#note').addEventListener('input', e => { S.note = e.target.value; syncNote(); persist(); });
+$('#igNote')?.addEventListener('input', e => { S.igNote = e.target.value; persist(); });
+$('#note')?.addEventListener('input', e => { S.note = e.target.value; syncNote(); persist(); });
+$('#feedback')?.addEventListener('input', e => { S.feedback = e.target.value; syncNote(); persist(); });
 $('#photoOk').addEventListener('change', e => { S.photoOk = e.target.checked; persist(); });
 $('#termsOk').addEventListener('change', e => { S.termsOk = e.target.checked; persist(); });
 
@@ -183,8 +192,9 @@ $('#submitBtn').addEventListener('click', async () => {
       name: S.name.trim(), age: parseInt(S.age, 10), gender: S.gender, answers: S.answers,
       seeking: S.seeking, ig_share: S.igshare === 'yes',
       // shared → shown to the match; note-page ID → only for staff messages
-      ig: S.igshare === 'yes' ? igClean(S.ig) : (S.igNote.trim() ? igClean(S.igNote) : null),
-      note: S.note.trim(), photo_ok: S.photoOk, terms_ok: S.termsOk,
+      ig: S.igshare === 'yes' ? igClean(S.ig) : (!TEST_RUN && S.igNote.trim() ? igClean(S.igNote) : null),
+      // test run: the suggestion goes in the note column (required, 1–280); test rows are wiped before the event
+      note: TEST_RUN ? (S.feedback.trim() || '(no feedback)') : S.note.trim(), photo_ok: S.photoOk, terms_ok: S.termsOk,
     } });
     const saved = { code: res.code, name: S.name.trim() };
     try { localStorage.setItem(SAVED, JSON.stringify(saved)); localStorage.removeItem(DRAFT); } catch (e) {}
@@ -199,12 +209,13 @@ $('#submitBtn').addEventListener('click', async () => {
 const hiText = code => `hi strngrs! my code is ${code} ✦`;
 function showDone(saved) {
   $('#doneName').textContent = saved.name.split(/\s+/)[0].toLowerCase();
+  if (TEST_RUN) return go(IDX.done, false);
   $('#doneCode').textContent = saved.code;
   $('#sayHi').href = 'https://ig.me/m/strngrs.booth?text=' + encodeURIComponent(hiText(saved.code));
   $('#sayHi').hidden = !!saved.hi; $('#said').hidden = !saved.hi;
   go(IDX.done, false);
 }
-$('#sayHi').addEventListener('click', () => {
+$('#sayHi')?.addEventListener('click', () => {
   const saved = JSON.parse(localStorage.getItem(SAVED) || 'null'); if (!saved) return;
   const t = hiText(saved.code);
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).catch(() => {});
@@ -215,7 +226,7 @@ $('#sayHi').addEventListener('click', () => {
   }, 400);
 });
 
-$('#startOver').addEventListener('click', () => {
+$('#startOver')?.addEventListener('click', () => {
   if (!confirm('Start a new questionnaire on this phone?')) return;
   try { localStorage.removeItem(SAVED); localStorage.removeItem(DRAFT); } catch (e) {}
   location.reload();
@@ -223,7 +234,7 @@ $('#startOver').addEventListener('click', () => {
 
 /* ---------- ticket image ---------- */
 const loadImg = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
-$('#saveTicket').addEventListener('click', async () => {
+$('#saveTicket')?.addEventListener('click', async () => {
   const saved = JSON.parse(localStorage.getItem(SAVED) || 'null'); if (!saved) return;
   await document.fonts.load('800 100px Raleway'); await document.fonts.load('400 40px Raleway');
   const W = 1080, H = 1350, c = document.createElement('canvas'); c.width = W; c.height = H;

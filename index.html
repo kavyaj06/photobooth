@@ -58,7 +58,21 @@
     </div>
   </section>
 
-  <!-- 29 · a note for your match -->
+  <!-- 29 · TEST RUN: optional suggestion box (in place of the note for your match) -->
+  <section class="slide note" data-kind="note">
+    <div class="card stamp notecard">
+      <span class="star"></span>
+      <h3 id="feedbackQ">one last thing…<br>any suggestions?</h3>
+      <p class="sub">options we should add, things to change, anything at all. totally optional.</p>
+      <div class="notebox">
+        <textarea id="feedback" maxlength="280" rows="4" aria-labelledby="feedbackQ" placeholder="tell us anything…"></textarea>
+        <span class="count" id="feedbackCount" aria-live="polite">0/280</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- REAL EVENT: restore this note slide and delete the TEST RUN one above (set TEST_RUN = false in js/form.js; turn the <!~~ ~~> back into HTML comments)
+  <!~~ 29 · a note for your match ~~>
   <section class="slide note" data-kind="note">
     <div class="card stamp notecard">
       <span class="star"></span>
@@ -68,13 +82,15 @@
         <textarea id="note" maxlength="280" rows="4" aria-labelledby="noteQ" placeholder="something only a stranger should know…"></textarea>
         <span class="count" id="noteCount" aria-live="polite">0/280</span>
       </div>
-      <!-- only for guests who didn't share their instagram on the prefs page; never shown to the match -->
+      <!~~ only for guests who didn't share their instagram on the prefs page; never shown to the match ~~>
       <div class="ignote" id="igNoteBox" hidden>
         <label class="ig">your instagram ID <span class="optional">(optional)</span> <input id="igNote" maxlength="31" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="@"></label>
         <p class="hint">so we can tell you when your stranger leaves their strip on the wall. only the strngrs team sees it.</p>
       </div>
     </div>
   </section>
+
+  END REAL EVENT -->
 
   <!-- 30 · submit -->
   <section class="slide submit" data-kind="submit">
@@ -87,6 +103,13 @@
   <!-- after submit: booth code -->
   <section class="slide done" data-kind="done">
     <div class="logo">strngrs</div>
+    <!-- TEST RUN: thank-you and follow only -->
+    <h2>thank you, <b id="doneName"></b> ✦</h2>
+    <p class="thanks">you just helped us test strngrs.</p>
+    <h2>follow us at</h2>
+    <a class="glow" href="https://www.instagram.com/strngrs.booth/" target="_blank" rel="noopener" aria-label="strngrs.booth on Instagram (opens in a new tab)">@strngrs.booth</a>
+
+    <!-- REAL EVENT: restore this booth-code ticket and delete the TEST RUN lines above
     <div class="card stamp ticket">
       <span class="star"></span>
       <p>hi <b id="doneName"></b>, your booth code is</p>
@@ -103,6 +126,7 @@
       <button class="ghostpill" id="saveTicket">save ticket</button>
     </div>
     <button class="link" id="startOver">not you? start over</button>
+    END REAL EVENT -->
   </section>
 </main>
 

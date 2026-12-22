@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0807">
+<meta name="robots" content="noindex">
+<title>strngrs · notify</title>
+<link rel="icon" href="../assets/star.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@700&family=Raleway:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{--maroon:#6f1718;--cream:#efe3c8;--paper:#ece2cb;--gold:#c9a45c;--ease:cubic-bezier(.2,.8,.2,1)}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;min-height:100%}
+  body{font-family:Raleway,system-ui,sans-serif;color:var(--cream);background:radial-gradient(ellipse 90% 60% at 50% 0%,#1a1210,#0b0807 70%) fixed #0b0807;padding:max(18px,env(safe-area-inset-top)) 16px max(28px,env(safe-area-inset-bottom))}
+  button,input{font:inherit}
+  button{cursor:pointer;border:0;background:none;color:inherit}
+  header{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:0 auto 6px;max-width:560px}
+  h1{margin:0;font-weight:800;font-size:30px;letter-spacing:-.01em}
+  h1 small{font:700 12px "Courier Prime",monospace;letter-spacing:.16em;text-transform:uppercase;color:var(--gold);margin-left:8px}
+  .meta{font-size:13px;opacity:.7}
+  .tip{max-width:560px;margin:0 auto 18px;font-size:13px;line-height:1.45;opacity:.75}
+  main{max-width:560px;margin:0 auto}
+  .empty{margin:40px 0;text-align:center;opacity:.7;font-size:16px;line-height:1.5}
+  .row{background-color:var(--paper);color:#3b2d22;padding:16px 16px 14px;margin:0 0 14px;box-shadow:0 10px 26px rgba(0,0,0,.55)}
+  .row.new{animation:in .5s var(--ease)}
+  @keyframes in{from{opacity:0;transform:translateY(-10px)}}
+  .who{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin:0 0 4px}
+  .who b{font-weight:800;font-size:22px;color:var(--maroon)}
+  .who .ig{font-weight:700;font-size:16px}
+  .who .t{margin-left:auto;font:700 12px "Courier Prime",monospace;opacity:.6}
+  .from{margin:0 0 10px;font:700 12px "Courier Prime",monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--maroon);opacity:.8}
+  .msg{margin:0 0 12px;font-size:15px;line-height:1.45;background:#f6efdc;padding:10px 12px;border-left:3px solid var(--maroon)}
+  .btns{display:flex;gap:8px;flex-wrap:wrap}
+  .btns button,.btns a{flex:1 1 30%;min-height:48px;display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:999px;font-weight:700;font-size:15px;text-decoration:none;padding:0 12px}
+  .copy{background:var(--maroon);color:#fff6dc}
+  .open{background:#3b2d22;color:#fff6dc}
+  .done{border:2px solid var(--maroon)!important;color:var(--maroon)}
+  .copied{outline:3px solid var(--gold)}
+  details{margin-top:26px}
+  summary{cursor:pointer;font-weight:700;font-size:15px;opacity:.8;min-height:44px;display:flex;align-items:center}
+  .sent .row{opacity:.6;padding:12px 14px;box-shadow:none}
+  .sent .msg,.sent .copy,.sent .open{display:none}
+  .sent .done{flex:0 0 auto}
+  form.key{max-width:420px;margin:60px auto;text-align:center}
+  form.key p{opacity:.8;line-height:1.5}
+  form.key input{width:100%;min-height:52px;border-radius:10px;border:2px solid var(--gold);background:#1a1210;color:var(--cream);padding:0 14px;font-size:18px;margin:10px 0 14px}
+  .pill{background:var(--cream);color:#2a0a0b;border-radius:999px;min-height:52px;padding:0 30px;font-weight:800;font-size:18px}
+  .err{color:#ffb3a8;font-size:14px;min-height:1.4em}
+  #toast{position:fixed;left:50%;bottom:max(24px,env(safe-area-inset-bottom));transform:translate(-50%,30px);opacity:0;background:var(--cream);color:#2a0a0b;padding:12px 20px;border-radius:999px;font-weight:700;font-size:15px;transition:.3s var(--ease);pointer-events:none;max-width:90vw;text-align:center}
+  #toast.on{opacity:1;transform:translate(-50%,0)}
+  [hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header><h1>notify <small>staff</small></h1><span class="meta" id="meta"></span></header>
+<p class="tip">when a guest's match shoots, they show up here. tap <b>copy</b>, then <b>open chat</b>, paste and send, then tick <b>sent</b>. space them out a little: instagram limits lots of fast messages to people who don't follow you.</p>
+
+<form class="key" id="keyForm" hidden>
+  <p>enter the booth key (the same one as in the booth settings).</p>
+  <input type="password" id="key" autocomplete="off" aria-label="Booth key">
+  <p class="err" id="keyErr"></p>
+  <button class="pill" type="submit">open</button>
+</form>
+
+<main id="app" hidden>
+  <div id="pending"></div>
+  <p class="empty" id="empty" hidden>nothing to send right now ✦<br>this page checks every 10 seconds.</p>
+  <details id="sentBox" hidden><summary>sent (<span id="sentN">0</span>)</summary><div class="sent" id="sent"></div></details>
+</main>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script type="module">
+import { rpc, configured } from '../js/config.js';
+
+// The message staff copy and send. {name} = who you're messaging, {from} = their match.
+const MESSAGE = 'hey {name} ✦ your stranger {from} just left their strip for you on the missed-connections wall at the strngrs booth. come find it before you leave! 🖤';
+
+const $ = s => document.querySelector(s);
+const KEYS = 'strngrs-notify-key';
+let key = localStorage.getItem(KEYS) || '', seen = new Set(JSON.parse(sessionStorage.getItem('seen') || '[]')), first = true, timer = null;
+const toast = m => { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 2200); };
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const low = s => String(s || '').toLowerCase();
+const text = r => MESSAGE.replace('{name}', low(r.name)).replace('{from}', low(r.from_name));
+const time = t => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+
+function ping() {
+  try { navigator.vibrate && navigator.vibrate([120, 60, 120]); } catch (e) {}
+  try {
+    const ac = ping.ac = ping.ac || new (window.AudioContext || window.webkitAudioContext)();
+    [880, 1320].forEach((f, i) => { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = f; const t = ac.currentTime + i * .14;
+      g.gain.setValueAtTime(.18, t); g.gain.exponentialRampToValueAtTime(.001, t + .25); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + .26); });
+  } catch (e) {}
+}
+
+function rowHtml(r, isNew) {
+  const sent = !!r.sent;
+  return `<div class="row${isNew ? ' new' : ''}" data-id="${r.id}">
+    <p class="who"><b>${esc(low(r.name))}</b><span class="ig">@${esc(r.ig)}</span><span class="t">${esc(time(sent ? r.sent : r.created))}</span></p>
+    <p class="from">from ${esc(low(r.from_name))}${r.score ? ' · ' + r.score + '%' : ''} · #${esc(r.code)}</p>
+    <p class="msg">${esc(text(r))}</p>
+    <div class="btns">
+      <button class="copy" data-act="copy">copy</button>
+      <a class="open" href="https://ig.me/m/${encodeURIComponent(r.ig)}" target="_blank" rel="noopener">open chat</a>
+      <button class="done" data-act="${sent ? 'undo' : 'done'}">${sent ? 'undo' : 'sent ✓'}</button>
+    </div></div>`;
+}
+
+async function refresh() {
+  let list;
+  try { list = await rpc('booth_notify_list', { p_key: key }); }
+  catch (e) {
+    if (/booth key/i.test(e.message)) { showKey('that booth key is wrong'); return; }
+    $('#meta').textContent = 'offline · retrying'; return;
+  }
+  const pending = list.filter(r => !r.sent), sent = list.filter(r => r.sent);
+  const fresh = pending.filter(r => !seen.has(r.id));
+  $('#pending').innerHTML = pending.map(r => rowHtml(r, !first && fresh.includes(r))).join('');
+  $('#sent').innerHTML = sent.map(r => rowHtml(r, false)).join('');
+  $('#empty').hidden = pending.length > 0;
+  $('#sentBox').hidden = sent.length === 0; $('#sentN').textContent = sent.length;
+  if (!first && fresh.length) ping();
+  pending.forEach(r => seen.add(r.id)); sessionStorage.setItem('seen', JSON.stringify([...seen]));
+  document.title = (pending.length ? `(${pending.length}) ` : '') + 'strngrs · notify';
+  $('#meta').textContent = 'updated ' + new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' });
+  first = false;
+}
+
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const row = b.closest('.row'), id = +row.dataset.id;
+  if (b.dataset.act === 'copy') {
+    const msg = row.querySelector('.msg').textContent;
+    try { await navigator.clipboard.writeText(msg); toast('copied, now open the chat and paste'); }
+    catch (err) { const r = document.createRange(); r.selectNodeContents(row.querySelector('.msg')); getSelection().removeAllRanges(); getSelection().addRange(r); toast('select-all is on, copy it from the menu'); }
+    row.querySelector('.copy').classList.add('copied');
+    return;
+  }
+  b.disabled = true;
+  try { await rpc('booth_notify_done', { p_key: key, p_id: id, p_done: b.dataset.act === 'done' }); await refresh(); }
+  catch (err) { toast('couldn\'t save that, try again'); b.disabled = false; }
+});
+
+function showKey(err) {
+  clearInterval(timer); $('#app').hidden = true; $('#keyForm').hidden = false;
+  $('#keyErr').textContent = err || ''; $('#key').focus();
+}
+$('#keyForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const k = $('#key').value.trim(); if (!k) return;
+  try { await rpc('booth_ping', { p_key: k }); }
+  catch (err) { $('#keyErr').textContent = /booth key/i.test(err.message) ? 'that booth key is wrong' : 'no connection, try again'; return; }
+  key = k; localStorage.setItem(KEYS, k); start();
+});
+function start() {
+  $('#keyForm').hidden = true; $('#app').hidden = false;
+  refresh(); clearInterval(timer); timer = setInterval(refresh, 10000);
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && key) refresh(); });
+
+if (!configured()) { $('#keyForm').hidden = false; $('#keyErr').textContent = 'js/config.js isn\'t filled in yet'; }
+else if (key) start(); else showKey();
+</script>
+</body>
+</html>

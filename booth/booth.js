@@ -1,23 +1,26 @@
 import { shapeCards, stampPath } from '../js/shapes.js';
 import { rpc, configured } from '../js/config.js';
 import { gradeVintage, gradeMono } from './grade-core.js';
+import qrcode from './vendor/qrcode.mjs';
 
 const $ = s => document.querySelector(s);
 const video = $('#video');
-const DEF = { key: '', n: 4, secs: 3, look: 'vintage', facing: 'user', mirror: true, auto: true, nocode: true, l3: '31 · 12 · 2026', card: 'paper' };
+const DEF = { key: '', n: 4, secs: 3, look: 'vintage', cam: 'auto', mirror: true, auto: true, nocode: true, l3: '31 · 12 · 2026' };
+// built-in iPad/Mac cameras; anything else (a USB webcam or capture card) counts as external
+const BUILTIN = /front|back|facetime|built-?in|desk view|ultra wide|telephoto|true ?depth/i;
 const LOOKS = ['vintage', 'mono', 'color'];
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const C = { maroon: '#6f1718', red: '#991a1e', cream: '#fffbde' };
 
 let S = load(), stream = null, busy = false, made = 0, idleT = null, wake = null, ac = null;
-let guest = null;            // result of booth_lookup (or null for "no code")
-let matchImg = null;         // Image of the match's strip, if they've already shot
+let guest = null;            // result of booth_lookup (or null for classic / no code)
 let lastPage = null, lastUrl = null, jobPoll = null;
 
 function load() {
   let s; try { s = { ...DEF, ...JSON.parse(localStorage.getItem('strngrs-booth') || '{}') }; } catch (e) { s = { ...DEF }; }
   if (!LOOKS.includes(s.look)) s.look = 'vintage';           // older saved settings
-  if (s.card !== 'gingham') s.card = 'paper';
+  if ('facing' in s) { if (!s.cam || s.cam === 'auto') s.cam = s.facing === 'environment' ? 'environment' : 'auto'; delete s.facing; }
+  delete s.card;
   return s;
 }
 function save() { try { localStorage.setItem('strngrs-booth', JSON.stringify(S)); } catch (e) {} }
@@ -35,8 +38,10 @@ function screen(id) {
 }
 function idle(ms) { clearTimeout(idleT); if (ms) idleT = setTimeout(home, ms); }
 function home() {
-  idle(0); if (shutterWait) shutterWait(false); clearInterval(jobPoll); guest = null; matchImg = null;
+  idle(0); if (shutterWait) shutterWait(false); clearInterval(jobPoll); guest = null;
+  if (camPending) { camPending = false; startCam(true); }
   $('#attractMeta').textContent = `${S.n} photos · find your match · printed for you`;
+  document.querySelectorAll('.mnum').forEach(e => e.textContent = S.n);
   $('#offline').hidden = online();
   resetBooth();
   screen('attract');
@@ -123,23 +128,55 @@ addEventListener('resize', drawLights);
 
 
 /* ---------- camera ---------- */
-async function startCam() {
+// S.cam: 'auto' (an external camera if one is plugged in, else the front camera),
+// 'user' / 'environment' (built-in front / back), or a specific deviceId.
+let camPending = false, camLabel = '';
+const videoInputs = async () => (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
+async function camConstraint() {
+  if (S.cam === 'user' || S.cam === 'environment') return { facingMode: S.cam };
+  const devs = await videoInputs().catch(() => []);
+  if (S.cam !== 'auto') {
+    if (devs.some(d => d.deviceId === S.cam)) return { deviceId: { exact: S.cam } };
+    toast('that camera isn\'t connected, using auto');
+  }
+  const ext = devs.find(d => d.label && !BUILTIN.test(d.label));
+  return ext ? { deviceId: { exact: ext.deviceId } } : { facingMode: 'user' };
+}
+async function startCam(announce) {
   if (stream) stream.getTracks().forEach(t => t.stop());
   if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia)
     return camErr('The camera only works when this page is opened from an https:// link in Safari (for example your GitHub Pages link).');
   try {
-    stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: S.facing, width: { ideal: 1920 }, height: { ideal: 1440 } } });
+    stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { ...(await camConstraint()), width: { ideal: 1920 }, height: { ideal: 1440 } } });
+    // camera names are only visible after permission: on the very first start, look again for an external one
+    if (S.cam === 'auto' && !startCam.looked) {
+      startCam.looked = true;
+      const ext = (await videoInputs()).find(d => d.label && !BUILTIN.test(d.label));
+      const cur = stream.getVideoTracks()[0].getSettings().deviceId;
+      if (ext && ext.deviceId !== cur) return startCam(true);
+    }
+    camLabel = stream.getVideoTracks()[0].label || 'camera';
     video.srcObject = stream;
     $('#peek').srcObject = stream; $('#peek').play().catch(() => {});
     $('#peek').style.transform = S.mirror ? 'scaleX(-1)' : 'none';
     await video.play().catch(() => {});
+    if (announce) toast('using ' + camLabel);
     if ($('#err').classList.contains('on')) home();
   } catch (e) {
     camErr(e && e.name === 'NotAllowedError'
       ? 'Camera permission was blocked. On the iPad go to Settings → Apps → Safari → Camera → Allow, then tap try again.'
-      : 'Could not start the camera (' + (e && e.name || 'error') + '). Close other apps using the camera and tap try again.');
+      : 'Could not start the camera (' + (e && e.name || 'error') + '). Check the camera cable, close other apps using the camera and tap try again.');
   }
 }
+// a camera plugged in or pulled out: switch in auto mode (never mid-shoot)
+let devT = null;
+if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener('devicechange', () => {
+  clearTimeout(devT); devT = setTimeout(() => {
+    const live = stream && stream.active && stream.getVideoTracks().some(t => t.readyState === 'live');
+    if (S.cam !== 'auto' && live) return;
+    if (busy) camPending = true; else startCam(true);
+  }, 600);
+});
 function camErr(msg) { $('#errMsg').textContent = msg; screen('err'); }
 function applyLook() {
   video.style.transform = S.mirror ? 'scaleX(-1)' : 'none';
@@ -181,6 +218,9 @@ $('#keys').addEventListener('click', e => {
 $('#kdel').addEventListener('click', () => { code = code.slice(0, -1); paintSlots(); kmsg('it\'s on your strngrs ticket'); });
 $('#kback').addEventListener('click', home);
 $('#nocode').addEventListener('click', () => { guest = null; session(true); });
+$('#modeMatch').addEventListener('click', openKeypad);
+$('#modeClassic').addEventListener('click', () => { guest = null; session(true); });
+$('#modeBack').addEventListener('click', home);
 
 async function lookup() {
   if (!online()) { kmsg('booth isn\'t connected. staff: hold ⚙', true); return; }
@@ -188,8 +228,6 @@ async function lookup() {
   try {
     guest = await rpc('booth_lookup', { p_key: S.key, p_code: code });
     busy = false;
-    matchImg = null;
-    if (guest.match && guest.match.strip) loadImg('data:image/jpeg;base64,' + guest.match.strip).then(i => matchImg = i).catch(() => {});
     startShoot();
   } catch (e) {
     busy = false;
@@ -313,9 +351,14 @@ const up = s => String(s || '').toUpperCase();
 async function buildStrip(shots, who) {
   await document.fonts.load(TYPE(28)).catch(() => {});
   const lines = [];
-  if (who.matchName) lines.push([`${up(who.name)} × ${up(who.matchName)} · ${who.score}%`, 28]);
-  else if (who.name) lines.push([up(who.name), 28]);
-  lines.push([['STRNGRS', S.l3, who.ig && '@' + who.ig].filter(Boolean).join(' · '), 20]);
+  if (who.forName) {             // the wall copy, left for their match
+    lines.push([`FOR ${up(who.forName)} · #${who.forCode}`, 28]);
+    lines.push([['FROM ' + up(who.name), who.ig && '@' + who.ig, 'STRNGRS'].filter(Boolean).join(' · '), 20]);
+  } else {
+    if (who.matchName) lines.push([`${up(who.name)} × ${up(who.matchName)} · ${who.score}%`, 28]);
+    else if (who.name) lines.push([up(who.name), 28]);
+    lines.push([['STRNGRS', S.l3, who.ig && '@' + who.ig].filter(Boolean).join(' · '), 20]);
+  }
   const BOTTOM = 70 + lines.length * 40;
   const FW = STRIP_W - SIDE * 2, FH = Math.floor((STRIP_H - TOP - BOTTOM - GAP * (shots.length - 1)) / shots.length);
   const { c, x } = paperSheet();
@@ -335,40 +378,7 @@ async function buildStrip(shots, who) {
   return c;
 }
 
-// right half when the match hasn't shot yet: same paper, a "missed connection" card
-async function buildWaitingCard(m) {
-  await Promise.all([document.fonts.load(TYPE(28)), document.fonts.load(F(800, 60))]).catch(() => {});
-  let c, x;
-  if (S.card === 'gingham' && assets.gingham) {
-    c = document.createElement('canvas'); c.width = STRIP_W; c.height = STRIP_H; x = c.getContext('2d');
-    x.drawImage(assets.gingham, -600, 0, 1800, 1800); x.save();
-  } else ({ c, x } = paperSheet());
-  // frame like the photo windows, but cream inside
-  const fx = SIDE, fy = TOP, fw = STRIP_W - SIDE * 2, fh = STRIP_H - TOP - 150;
-  x.fillStyle = '#16120f'; roughRect(x, fx - 4, fy - 4, fw + 8, fh + 8, 2, 10); x.fill();
-  x.fillStyle = paper(x); x.fillRect(fx + 2, fy + 2, fw - 4, fh - 4);
-  if (assets.star) x.drawImage(assets.star, STRIP_W - 150, fy + 150, 80, 75);
-  const T = (t, s, y, sp = 3) => stamp(x, t, y, s, sp, fw - 50);
-  T('MISSED CONNECTION', 24, fy + 90, 4);
-  T('YOUR MATCH', 22, fy + 300, 4);
-  x.save(); x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = C.maroon;
-  let sz = 110; x.font = F(800, sz); while (x.measureText(m.name.toLowerCase()).width > fw - 70) x.font = F(800, sz -= 6);
-  x.fillText(m.name.toLowerCase(), STRIP_W / 2, fy + 420); x.restore();
-  T(`${m.score}% COMPATIBLE`, 28, fy + 540);
-  T('HASN\'T MADE IT TO', 22, fy + 700, 2);
-  T('THE BOOTH YET.', 22, fy + 740, 2);
-  T('LOOK FOR', 22, fy + 900, 4);
-  x.save(); x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = C.maroon; x.font = F(800, 120);
-  x.fillText('#' + m.code, STRIP_W / 2, fy + 1010); x.restore();
-  if (m.ig) T('@' + up(m.ig), 24, fy + 1120);
-  T('THEY\'LL GET YOUR STRIP', 20, fy + fh - 130, 2);
-  T('WHEN THEY SHOOT THEIRS ✦', 20, fy + fh - 92, 2);
-  stamp(x, 'STRNGRS · ' + (S.l3 || ''), STRIP_H - 75, 22, 3);
-  x.restore();
-  return c;
-}
-
-// 4×6 page (1200×1800): your strip | your match's strip (or the waiting card)
+// 4×6 page (1200×1800), cut in half: your strip | the wall copy for your match (or a second copy)
 function buildPage(left, right) {
   const page = document.createElement('canvas'); page.width = 1200; page.height = 1800;
   const p = page.getContext('2d');
@@ -479,46 +489,70 @@ async function finish(shots) {
   const buzz = setInterval(() => beep(140 + Math.random() * 30, .08, .03), 180);
   devDone.then(() => clearInterval(buzz));
 
-  // remember this strip so the match gets it on their print
-  if (guest && online()) rpc('booth_save_strip', { p_key: S.key, p_code: guest.code, p_jpeg: b64(mine, .88) }).catch(e => console.warn('save strip', e));
-
-  // their match may have shot while we were posing: check once more for the strip
-  if (m && !matchImg && online()) {
-    try { const again = await rpc('booth_lookup', { p_key: S.key, p_code: guest.code }); if (again.match && again.match.strip) matchImg = await loadImg('data:image/jpeg;base64,' + again.match.strip); } catch (e) {}
+  // their match may have shot while we were posing
+  if (m && !m.shot && online()) {
+    try { const again = await rpc('booth_lookup', { p_key: S.key, p_code: guest.code }); if (again.match && again.match.code === m.code) m.shot = again.match.shot; } catch (e) {}
   }
-  const right = m ? (matchImg || await buildWaitingCard(m)) : mine;
+  // every sheet is two strips: matched guests leave the second one on the wall for their match
+  const right = m ? await buildStrip(shots, { name: guest.name, ig: guest.ig, forName: m.name, forCode: m.code, score: m.score }) : mine;
   lastPage = buildPage(mine, right);
   const blob = await new Promise(r => lastPage.toBlob(r, 'image/jpeg', .92));
   if (lastUrl) URL.revokeObjectURL(lastUrl);
   lastUrl = URL.createObjectURL(blob);
   $('#out').src = lastUrl; $('#printImg').src = lastUrl;
   made++; $('#made').textContent = made;
+  // they've shot: this is what tells their match (and the notify page) that a strip is on the wall
+  if (guest && online()) rpc('booth_shot', { p_key: S.key, p_code: guest.code }).catch(e => console.warn('booth_shot', e));
   await devDone;
   reveal(m);
   queuePrint();
 }
+const sayHiUrl = code => 'https://ig.me/m/strngrs.booth?text=' + encodeURIComponent(`hi strngrs! my code is ${code} ✦`);
+function qrSvg(url, cell = 4) { const q = qrcode(0, 'M'); q.addData(url); q.make(); return q.createSvgTag(cell, 2); }
 
 async function reveal(m) {
   $('#tease').classList.remove('on'); $('#matchCard').classList.remove('on');
-  $('#airprint').hidden = true;
+  $('#airprint').hidden = true; $('#letter').hidden = true; $('#wallMsg').hidden = true; $('#getNote').hidden = true;
+  $('#nextQ').hidden = true; $('#nextThanks').hidden = true; $('#matchCard').hidden = false;
+  $('#nextQ').querySelectorAll('button').forEach(b => b.disabled = false);
   screen('reveal'); idle(90000);
   if (!m) {
-    $('#tease').textContent = guest ? 'everyone\'s already paired up. enjoy the night ✦' : 'thanks for stopping by ✦';
+    $('#matchCard').hidden = true;
+    if (!guest) { $('#tease').textContent = 'two strips: one for you, one for someone ✦'; $('#tease').classList.add('on'); return; }
+    // nobody compatible, or everyone compatible is already paired: they carry over to the next event
+    $('#tease').textContent = 'no stranger for you tonight… you\'re first in line for the next strngrs ✦';
     $('#tease').classList.add('on');
+    await wait(900);
+    $('#nextQ').hidden = false;
     return;
   }
   $('#tease').textContent = 'somewhere between strangers & something more…';
   await wait(200); $('#tease').classList.add('on');
   await wait(1400);
-  $('#mName').textContent = m.name.toLowerCase();
-  $('#mNote').innerHTML = matchImg
-    ? `they've been to the booth. their strip is on your print${m.ig ? ` · <b>@${m.ig}</b>` : ''}`
-    : `they haven't shot yet. look for <b>#${m.code}</b>${m.ig ? ` · <b>@${m.ig}</b>` : ''}`;
+  const nm = m.name.toLowerCase();
+  $('#mName').textContent = nm;
+  $('#mNote').innerHTML = m.ig ? `find them at <b>@${m.ig}</b>` : '';
+  if (m.note) { $('#lFrom').textContent = nm; $('#lText').textContent = m.note; $('#letter').hidden = false; }
+  $('#wallMsg').innerHTML = m.shot
+    ? `<b>${nm} left a strip for you on the wall.</b> grab it, and pin your second strip for them.`
+    : `<b>pin your second strip on the wall for ${nm}.</b> when they come, they'll leave one for you.`;
+  $('#wallMsg').hidden = false;
+  if (!m.shot && guest.contact_ok) { $('#qr').innerHTML = qrSvg(sayHiUrl(guest.code)); $('#getNote').hidden = false; }
   $('#matchCard').classList.add('on'); beep(880, .12, .15); setTimeout(() => beep(1320, .2, .15), 140);
   const el = $('#mScore'), t0 = performance.now();
   const tick = (t) => { const k = Math.min(1, (t - t0) / 1200); el.textContent = Math.round(m.score * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(tick); };
   requestAnimationFrame(tick);
 }
+// "would you like to take part in our next strngrs event?"
+$('#nextQ').addEventListener('click', async e => {
+  const b = e.target.closest('button[data-yes]'); if (!b || !guest) return;
+  const yes = b.dataset.yes === '1'; idle(90000);
+  $('#nextQ').querySelectorAll('button').forEach(x => x.disabled = true);
+  try { if (online()) await rpc('booth_next_event', { p_key: S.key, p_code: guest.code, p_yes: yes }); } catch (err) { console.warn('next_event', err); }
+  const t = $('#nextThanks');
+  t.textContent = yes ? (guest.contact_ok ? 'lovely. we\'ll message you on instagram before the next one 🖤' : 'lovely. follow @strngrs.booth to hear about the next one 🖤') : 'no worries. enjoy the night ✦';
+  t.hidden = false;
+});
 
 /* ---------- printing ---------- */
 const status = (t) => { $('#pstatus').textContent = t; };
@@ -548,25 +582,36 @@ function airPrint() { idle(90000); try { window.print(); } catch (e) {} }
 $('#done').addEventListener('click', home);
 $('#retake').addEventListener('click', () => { clearInterval(jobPoll); session(false); });
 $('#airprint').addEventListener('click', airPrint);
-$('#begin').addEventListener('click', () => { keepAwake(); online() ? openKeypad() : (guest = null, session(true)); });
-$('#retryCam').addEventListener('click', startCam);
+$('#begin').addEventListener('click', () => { keepAwake(); if (online()) { screen('mode'); idle(60000); } else { guest = null; session(true); } });
+$('#retryCam').addEventListener('click', () => startCam());
 
 /* ---------- settings ---------- */
-const FIELDS = ['key', 'n', 'secs', 'look', 'facing', 'l3', 'card'];
+const FIELDS = ['key', 'n', 'secs', 'look', 'cam', 'l3'];
+async function fillCams() {
+  const sel = $('#s_cam');
+  sel.querySelectorAll('option.dev').forEach(o => o.remove());
+  const devs = await videoInputs().catch(() => []);
+  devs.forEach((d, i) => { const o = document.createElement('option'); o.className = 'dev'; o.value = d.deviceId; o.textContent = (d.label || 'Camera ' + (i + 1)) + (d.label && !BUILTIN.test(d.label) ? ' (external)' : ''); sel.appendChild(o); });
+  sel.value = S.cam; if (sel.value !== S.cam) sel.value = 'auto';
+  $('#camName').textContent = camLabel ? '· now: ' + camLabel : '';
+}
 function openSettings() {
-  FIELDS.forEach(k => $('#s_' + k).value = S[k]);
+  FIELDS.forEach(k => { if (k !== 'cam') $('#s_' + k).value = S[k]; });
+  fillCams();
+  const nu = new URL('notify.html', location.href).href;
+  $('#notifyLink').href = nu; $('#notifyQr').innerHTML = qrSvg(nu, 3);
   $('#s_mirror').checked = !!S.mirror; $('#s_auto').checked = !!S.auto; $('#s_nocode').checked = !!S.nocode;
   $('#settings').classList.add('on');
 }
 const closeSettings = () => $('#settings').classList.remove('on');
 $('#sform').addEventListener('submit', e => {
   e.preventDefault();
-  const oldFacing = S.facing;
+  const oldCam = S.cam;
   FIELDS.forEach(k => S[k] = $('#s_' + k).value.trim ? $('#s_' + k).value.trim() : $('#s_' + k).value);
   S.n = +S.n; S.secs = +S.secs;
   S.mirror = $('#s_mirror').checked; S.auto = $('#s_auto').checked; S.nocode = $('#s_nocode').checked;
   save(); applyLook(); closeSettings(); home();
-  if (S.facing !== oldFacing) startCam();
+  if (S.cam !== oldCam) startCam(true);
 });
 $('#cancelS').addEventListener('click', closeSettings);
 $('#testKey').addEventListener('click', async () => {
@@ -582,11 +627,11 @@ $('#testPrint').addEventListener('click', async () => {
   const x = c.getContext('2d'); const g = x.createLinearGradient(0, 0, 1080, 720);
   g.addColorStop(0, '#222'); g.addColorStop(1, '#ddd'); x.fillStyle = g; x.fillRect(0, 0, 1080, 720);
   x.fillStyle = '#fff'; x.font = F(800, 120); x.textAlign = 'center'; x.fillText('TEST', 540, 400);
-  guest = { code: null, name: 'test', ig: null, match: { code: 'K7MX', name: 'someone', score: 91, ig: 'strngrs.booth' } };
-  matchImg = null;
+  guest = { code: null, name: 'test', ig: null, contact_ok: false, match: { code: 'K7MX', name: 'someone', score: 91, ig: 'strngrs.booth', note: 'this is what a note from your match looks like ✦', shot: false } };
   closeSettings();
-  const mine = await buildStrip(Array(S.n).fill(c), { name: 'test', matchName: 'someone', score: 91 });
-  lastPage = buildPage(mine, await buildWaitingCard(guest.match));
+  const shots = Array(S.n).fill(c);
+  const mine = await buildStrip(shots, { name: 'test', matchName: 'someone', score: 91 });
+  lastPage = buildPage(mine, await buildStrip(shots, { name: 'test', forName: 'someone', forCode: 'K7MX', score: 91 }));
   const blob = await new Promise(r => lastPage.toBlob(r, 'image/jpeg', .92));
   if (lastUrl) URL.revokeObjectURL(lastUrl); lastUrl = URL.createObjectURL(blob);
   $('#out').src = lastUrl; $('#printImg').src = lastUrl;

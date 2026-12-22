@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "start": "node --env-file=.env agent.mjs",
-    "pair": "node --env-file=.env pair.mjs"
+    "pair": "node --env-file=.env pair.mjs",
+    "export": "node --env-file=.env export.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.45.0"

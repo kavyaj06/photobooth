@@ -60,6 +60,25 @@
   <p class="offline" id="offline" hidden>offline mode · no matching</p>
 </section>
 
+<!-- choose: missed connections or classic -->
+<section id="mode" class="screen">
+  <h2 class="mtitle">how would you like to shoot?</h2>
+  <div class="modes">
+    <button class="mode" id="modeMatch">
+      <span class="mk">missed connections</span>
+      <b>find your stranger</b>
+      <small>enter your code · we find your match</small>
+      <span class="star" aria-hidden="true"></span>
+    </button>
+    <button class="mode" id="modeClassic">
+      <span class="mk">classic booth</span>
+      <b>just photos</b>
+      <small><span class="mnum">4</span> photos · two strips</small>
+    </button>
+  </div>
+  <button class="ghost" id="modeBack">back</button>
+</section>
+
 <!-- code entry -->
 <section id="keypad" class="screen">
   <div class="card stamp kp">
@@ -127,6 +146,20 @@
         <div class="mname" id="mName">·</div>
         <div class="score"><span id="mScore">0</span>%</div>
         <p class="mnote" id="mNote"></p>
+        <div class="letter" id="letter" hidden>
+          <p class="from">a note from <b id="lFrom"></b></p>
+          <p class="txt" id="lText"></p>
+        </div>
+      </div>
+      <p class="wall" id="wallMsg" hidden></p>
+      <div class="getnote" id="getNote" hidden>
+        <div class="qr" id="qr"></div>
+        <p>scan to say hi on instagram, and we'll let you know when their strip is on the wall</p>
+      </div>
+      <div class="card stamp nextq" id="nextQ" hidden>
+        <p class="q">would you like to take part in our next strngrs event?</p>
+        <div class="yn"><button class="pill" data-yes="1"><b>yes, count me in</b></button><button class="ghost" data-yes="0">no thanks</button></div>
+        <p class="thanks" id="nextThanks" hidden></p>
       </div>
       <p class="pstatus" id="pstatus"></p>
       <div class="btns">
@@ -162,11 +195,12 @@
     </div>
     <div class="row">
       <label>Photo look<select id="s_look"><option value="vintage">Booth film (vintage B&amp;W)</option><option value="mono">Plain black &amp; white</option><option value="color">Colour</option></select></label>
-      <label>Camera<select id="s_facing"><option value="user">Front (selfie)</option><option value="environment">Back</option></select></label>
+      <label>Camera <small id="camName"></small><select id="s_cam"><option value="auto">Auto (external if plugged in)</option><option value="user">Front (selfie)</option><option value="environment">Back</option></select></label>
     </div>
     <div class="row">
       <label>Bottom line on strip<input type="text" id="s_l3" maxlength="40"></label>
-      <label>"Not arrived" card<select id="s_card"><option value="paper">Booth paper (matches strip)</option><option value="gingham">Gingham</option></select></label>
+      <label>Notifications page <small>open on your phone to send "your strip is on the wall" messages</small>
+        <span class="inl notify"><span class="qr" id="notifyQr"></span><a class="ghost" id="notifyLink" href="notify.html" target="_blank" rel="noopener">open</a></span></label>
     </div>
     <label class="chk"><input type="checkbox" id="s_mirror"> Mirror image (recommended for front camera)</label>
     <label class="chk"><input type="checkbox" id="s_auto"> Auto-print through the Mac print agent</label>

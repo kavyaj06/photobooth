@@ -1,4 +1,4 @@
--- STRNGRS: guests, mutual 1-to-1 pairs, strips and the print queue.
+-- STRNGRS: guests, mutual 1-to-1 pairs, the print queue and wall notifications.
 -- Nothing is readable by the browser directly: RLS is on with no policies, and the
 -- website/booth only reach the data through the SECURITY DEFINER functions below.
 
@@ -9,27 +9,35 @@ create table public.guests (
   gender      text not null check (gender in ('male','female','non-binary','prefer not to say')),
   seeking     text[] not null check (cardinality(seeking) between 1 and 5
                  and seeking <@ array['male','female','non-binary','everyone','prefer not to say']),
-  ig_share    boolean not null default false,
+  ig_share    boolean not null default false,   -- show my instagram to my match
+  contact_ok  boolean not null default false,   -- strngrs may DM me (wall notice, follow-ups, next event)
   ig          text check (ig is null or ig ~ '^[A-Za-z0-9._]{1,30}$'),
+  note        text not null check (length(trim(note)) between 1 and 280),   -- shown to their match at the booth
   answers     smallint[] not null check (cardinality(answers) = 25 and array_position(answers, null) is null and 1 <= all(answers) and 7 >= all(answers)),
   photo_ok    boolean not null check (photo_ok),
   terms_ok    boolean not null check (terms_ok),
-  created_at  timestamptz not null default now()
+  shot_at     timestamptz,                      -- first time they shot at the booth
+  next_event  boolean,                          -- no-match guests: want to join the next strngrs? (null = not asked)
+  created_at  timestamptz not null default now(),
+  check (not (ig_share or contact_ok) or ig is not null)
 );
 
--- one row per person: code → their match. Exclusive pairs are stored as two mirrored rows.
+-- one row per person: code → their match. Pairs are mutual, stored as two mirrored rows.
 create table public.pairs (
   code       text primary key references public.guests(code) on delete cascade,
   match      text not null references public.guests(code) on delete cascade,
   score      numeric not null,
-  exclusive  boolean not null default true,
   created_at timestamptz not null default now()
 );
 
-create table public.strips (
-  code       text primary key references public.guests(code) on delete cascade,
-  jpeg       bytea not null,
-  created_at timestamptz not null default now()
+-- "your match left their strip for you on the wall": staff send these by hand on Instagram
+create table public.notifications (
+  id         bigint generated always as identity primary key,
+  code       text not null references public.guests(code) on delete cascade,   -- who to message
+  from_code  text not null references public.guests(code) on delete cascade,   -- whose strip is on the wall
+  created_at timestamptz not null default now(),
+  sent_at    timestamptz,
+  unique (code, from_code)
 );
 
 -- small row (realtime-friendly) + separate file row
@@ -54,7 +62,7 @@ insert into public.booth_config (booth_key) values (substr(md5(random()::text ||
 
 alter table public.guests       enable row level security;
 alter table public.pairs        enable row level security;
-alter table public.strips       enable row level security;
+alter table public.notifications enable row level security;
 alter table public.print_jobs   enable row level security;
 alter table public.print_files  enable row level security;
 alter table public.booth_config enable row level security;
@@ -116,16 +124,15 @@ returns int language sql immutable as $$
 $$;
 
 -- Pre-event pairing (run with the service role: `select run_pairing();`).
--- Keeps any pair where someone has already shot a strip; re-pairs everyone else greedily
--- by highest compatibility so pairs are mutual and exclusive.
+-- Keeps any pair where someone has already shot; re-pairs everyone else greedily by highest
+-- compatibility so pairs are mutual and exclusive. Whoever is left over stays unpaired.
 create or replace function public.run_pairing()
 returns int language plpgsql security definer set search_path = public as $$
 declare r record; made int := 0;
 begin
   lock table pairs in exclusive mode;
   delete from pairs p
-   where not exists (select 1 from strips s where s.code in (p.code, p.match));
-  delete from pairs p where not exclusive;
+   where not exists (select 1 from guests s where s.code in (p.code, p.match) and s.shot_at is not null);
 
   create temp table _taken on commit drop as select code from pairs;
   for r in
@@ -157,7 +164,7 @@ begin
     if tries > 50 then raise exception 'could not create a code, please try again'; end if;
   end loop;
 
-  insert into guests (code, name, age, gender, seeking, ig_share, ig, answers, photo_ok, terms_ok)
+  insert into guests (code, name, age, gender, seeking, ig_share, contact_ok, ig, note, answers, photo_ok, terms_ok)
   values (
     c,
     trim(p->>'name'),
@@ -165,7 +172,10 @@ begin
     p->>'gender',
     array(select jsonb_array_elements_text(p->'seeking')),
     coalesce((p->>'ig_share')::boolean, false),
-    case when coalesce((p->>'ig_share')::boolean, false) then nullif(trim(p->>'ig'), '') end,
+    coalesce((p->>'contact_ok')::boolean, false),
+    case when coalesce((p->>'ig_share')::boolean, false) or coalesce((p->>'contact_ok')::boolean, false)
+         then nullif(ltrim(trim(p->>'ig'), '@'), '') end,
+    trim(p->>'note'),
     array(select (jsonb_array_elements_text(p->'answers'))::smallint),
     coalesce((p->>'photo_ok')::boolean, false),
     coalesce((p->>'terms_ok')::boolean, false)
@@ -192,7 +202,7 @@ begin perform booth_check(p_key); return true; end $$;
 create or replace function public.booth_lookup(p_key text, p_code text)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare
-  g guests; m guests; pr pairs; best record; st bytea;
+  g guests; m guests; pr pairs; best record;
 begin
   perform booth_check(p_key);
   select * into g from guests where code = upper(trim(p_code));
@@ -203,54 +213,96 @@ begin
     lock table pairs in exclusive mode;
     select * into pr from pairs where code = g.code;           -- re-check after lock
     if not found then
-      -- best eligible person who is still unpaired → new exclusive pair
+      -- best eligible person who is still unpaired → new mutual pair.
+      -- Nobody left (or nobody compatible at all): no match tonight, they carry over.
       select o.code, strngrs_compat(g.answers, o.answers) sc into best
         from guests o
        where strngrs_eligible(g, o) and not exists (select 1 from pairs x where x.code = o.code)
        order by sc desc limit 1;
       if found then
         insert into pairs (code, match, score) values (g.code, best.code, best.sc), (best.code, g.code, best.sc);
-      else
-        -- everyone is taken: best eligible person overall (one-way, not exclusive)
-        select o.code, strngrs_compat(g.answers, o.answers) sc into best
-          from guests o where strngrs_eligible(g, o) order by sc desc limit 1;
-        if found then
-          insert into pairs (code, match, score, exclusive) values (g.code, best.code, best.sc, false);
-        end if;
+        select * into pr from pairs where code = g.code;
       end if;
-      select * into pr from pairs where code = g.code;
     end if;
   end if;
 
   if pr.code is null then
     return jsonb_build_object('code', g.code, 'name', split_part(g.name, ' ', 1),
-                              'ig', case when g.ig_share then g.ig end, 'match', null);
+                              'ig', case when g.ig_share then g.ig end,
+                              'contact_ok', g.contact_ok, 'match', null);
   end if;
 
   select * into m from guests where code = pr.match;
-  select jpeg into st from strips where code = m.code;
   return jsonb_build_object(
     'code', g.code,
     'name', split_part(g.name, ' ', 1),
     'ig', case when g.ig_share then g.ig end,
+    'contact_ok', g.contact_ok,
     'match', jsonb_build_object(
       'code', m.code,
       'name', split_part(m.name, ' ', 1),
       'score', strngrs_pct(pr.score),
       'ig', case when m.ig_share then m.ig end,
-      'exclusive', pr.exclusive,
-      'strip', case when st is not null then encode(st, 'base64') end
+      'note', m.note,
+      'shot', m.shot_at is not null
     )
   );
 end $$;
 
--- store a guest's own strip so their match can get it later
-create or replace function public.booth_save_strip(p_key text, p_code text, p_jpeg text)
+-- after the print is queued: remember they shot. If this is their first shot and their
+-- match already shot (and may be messaged), queue a "your strip is on the wall" notice.
+create or replace function public.booth_shot(p_key text, p_code text)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare g guests; m guests; first boolean; n int := 0;
+begin
+  perform booth_check(p_key);
+  select * into g from guests where code = upper(trim(p_code));
+  if not found then raise exception 'code not found' using errcode = 'P0002'; end if;
+  first := g.shot_at is null;
+  update guests set shot_at = coalesce(shot_at, now()) where code = g.code;
+  if first then
+    select o.* into m from pairs p join guests o on o.code = p.match where p.code = g.code;
+    if found and m.shot_at is not null and m.contact_ok and m.ig is not null then
+      insert into notifications (code, from_code) values (m.code, g.code) on conflict do nothing;
+      get diagnostics n = row_count;
+    end if;
+  end if;
+  return jsonb_build_object('notify', case when n > 0 then split_part(m.name, ' ', 1) end);
+end $$;
+
+-- no-match guests: "would you like to take part in our next strngrs event?"
+create or replace function public.booth_next_event(p_key text, p_code text, p_yes boolean)
 returns void language plpgsql security definer set search_path = public as $$
 begin
   perform booth_check(p_key);
-  insert into strips (code, jpeg) values (upper(p_code), decode(p_jpeg, 'base64'))
-  on conflict (code) do update set jpeg = excluded.jpeg, created_at = now();
+  update guests set next_event = p_yes where code = upper(trim(p_code));
+end $$;
+
+-- staff notify page: pending first, then the 30 most recently sent
+create or replace function public.booth_notify_list(p_key text)
+returns jsonb language plpgsql security definer set search_path = public as $$
+begin
+  perform booth_check(p_key);
+  return coalesce((
+    select jsonb_agg(r order by r.sent is not null, case when r.sent is null then r.created end, r.sent desc)
+      from (
+        select n.id, split_part(g.name, ' ', 1) name, g.ig, g.code,
+               split_part(f.name, ' ', 1) from_name, strngrs_pct(p.score) score,
+               n.created_at created, n.sent_at sent
+          from notifications n
+          join guests g on g.code = n.code
+          join guests f on f.code = n.from_code
+          left join pairs p on p.code = n.code and p.match = n.from_code
+         where n.sent_at is null
+            or n.id in (select id from notifications where sent_at is not null order by sent_at desc limit 30)
+      ) r), '[]'::jsonb);
+end $$;
+
+create or replace function public.booth_notify_done(p_key text, p_id bigint, p_done boolean)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  perform booth_check(p_key);
+  update notifications set sent_at = case when p_done then coalesce(sent_at, now()) end where id = p_id;
 end $$;
 
 -- queue a finished 4×6 page for the Mac print agent
@@ -278,7 +330,10 @@ revoke all on all functions in schema public from public, anon, authenticated;
 grant execute on function public.register(jsonb)                     to anon;
 grant execute on function public.booth_ping(text)                    to anon;
 grant execute on function public.booth_lookup(text, text)            to anon;
-grant execute on function public.booth_save_strip(text, text, text)  to anon;
+grant execute on function public.booth_shot(text, text)              to anon;
+grant execute on function public.booth_next_event(text, text, boolean) to anon;
+grant execute on function public.booth_notify_list(text)             to anon;
+grant execute on function public.booth_notify_done(text, bigint, boolean) to anon;
 grant execute on function public.booth_print(text, text, text)       to anon;
 grant execute on function public.booth_job(text, bigint)             to anon;
 grant execute on all functions in schema public to service_role;

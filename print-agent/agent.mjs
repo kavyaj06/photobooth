@@ -63,7 +63,7 @@ async function handle(id) {
     const ok = await waitDone(req);
     await db.from('print_jobs').update(ok ? { status: 'printed', printed_at: new Date().toISOString() } : { status: 'failed', error: 'timed out in printer queue' }).eq('id', id);
     log(`job ${id}: ${ok ? 'printed ✓' : 'timed out'}`);
-    if (ok) await db.from('print_files').delete().eq('job_id', id);   // free database space; the strip itself stays in `strips`
+    if (ok) await db.from('print_files').delete().eq('job_id', id);   // free database space once it has printed
     unlink(file).catch(() => {});
   } catch (e) {
     log(`job ${id}: failed`, e.message);

@@ -58,6 +58,26 @@
     </div>
   </section>
 
+  <!-- 29 · a note for your match -->
+  <section class="slide note" data-kind="note">
+    <div class="card stamp notecard">
+      <span class="star"></span>
+      <h3 id="noteQ">one last thing…<br>leave a note for your match</h3>
+      <p class="sub">they'll read it at the booth.</p>
+      <div class="notebox">
+        <textarea id="note" maxlength="280" rows="4" aria-labelledby="noteQ" placeholder="something only a stranger should know…"></textarea>
+        <span class="count" id="noteCount" aria-live="polite">0/280</span>
+      </div>
+      <p class="q" id="contactQ">can we message you on instagram after the event about your match and future strngrs events?</p>
+      <div class="opts row" role="radiogroup" aria-labelledby="contactQ">
+        <label class="opt"><input type="radio" name="contact" value="yes"><span class="box"></span><span class="lbl">yes</span></label>
+        <label class="opt"><input type="radio" name="contact" value="no"><span class="box"></span><span class="lbl">no</span></label>
+      </div>
+      <label class="ig off" id="igRow2">your instagram ID: <input id="ig2" maxlength="31" autocomplete="off" autocapitalize="off" spellcheck="false" disabled></label>
+      <p class="hint">follow <b>@strngrs.booth</b> and say hi, so our messages land in your inbox and not your requests.</p>
+    </div>
+  </section>
+
   <!-- 30 · submit -->
   <section class="slide submit" data-kind="submit">
     <div class="logo">strngrs</div>
@@ -75,8 +95,14 @@
       <div class="code" id="doneCode">····</div>
       <p>show this at the <b>strngrs</b> booth.<br>we'll find your someone while you pose.</p>
     </div>
+    <div class="sayhi" id="sayhiBox">
+      <p class="hint">one more thing ✦ say hi to us on instagram and we'll let you know the moment your stranger leaves their strip for you on the wall.</p>
+      <a class="pill" id="sayHi" href="https://ig.me/m/strngrs.booth" target="_blank" rel="noopener"><b>say hi &amp; get notified</b> <svg viewBox="0 0 40 20" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M2 10h34M28 3l8 7-8 7"/></svg></a>
+      <p class="said" id="said" hidden>lovely. we'll message you when your strip is on the wall 🖤</p>
+      <a class="follow" href="https://www.instagram.com/strngrs.booth/" target="_blank" rel="noopener">follow @strngrs.booth</a>
+    </div>
     <div class="actions">
-      <button class="pill" id="saveTicket"><b>save ticket</b></button>
+      <button class="ghostpill" id="saveTicket">save ticket</button>
     </div>
     <button class="link" id="startOver">not you? start over</button>
   </section>

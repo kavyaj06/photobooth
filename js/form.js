@@ -29,7 +29,8 @@ $('#gender').innerHTML = GENDERS.map(g => `<label class="opt"><input type="radio
 $('#seeking').innerHTML = SEEKING.map(g => `<label class="opt"><input type="checkbox" name="seeking" value="${g}"><span class="box"></span><span class="lbl">${g}</span></label>`).join('');
 
 const slides = $$('.slide');
-const IDX = { basics: 1, firstQ: 2, prefs: 2 + STATEMENTS.length, submit: 3 + STATEMENTS.length, done: 4 + STATEMENTS.length };
+const IDX = { basics: 1, firstQ: 2, prefs: 2 + STATEMENTS.length, note: 3 + STATEMENTS.length, submit: 4 + STATEMENTS.length, done: 5 + STATEMENTS.length };
+const NOTE_MAX = 280;
 shapeCards();
 
 /* polka dots, placed like the deck (around the card edges) */
@@ -37,7 +38,7 @@ const DOTS = [[9, 8, 22], [97, 17, 20], [3, 47, 16], [92, 35, 18], [4, 78, 20], 
 $('#dots').innerHTML = DOTS.map(([x, y, s]) => `<i style="left:${x}%;top:${y}%;--s:${s}px"></i>`).join('');
 
 /* ---------- state ---------- */
-let S = { name: '', age: '', gender: '', answers: Array(STATEMENTS.length).fill(null), seeking: [], igshare: '', ig: '', photoOk: false, termsOk: false };
+let S = { name: '', age: '', gender: '', answers: Array(STATEMENTS.length).fill(null), seeking: [], igshare: '', ig: '', photoOk: false, termsOk: false, note: '', contact: '' };
 try { const d = JSON.parse(localStorage.getItem(DRAFT) || 'null'); if (d && Array.isArray(d.answers) && d.answers.length === STATEMENTS.length) S = { ...S, ...d }; } catch (e) {}
 const persist = () => { try { localStorage.setItem(DRAFT, JSON.stringify(S)); } catch (e) {} };
 
@@ -46,8 +47,9 @@ function paint() {
   $$('input[name=gender]').forEach(r => r.checked = r.value === S.gender);
   $$('input[name=seeking]').forEach(c => c.checked = S.seeking.includes(c.value));
   $$('input[name=igshare]').forEach(r => r.checked = r.value === S.igshare);
-  $('#ig').value = S.ig; $('#photoOk').checked = S.photoOk; $('#termsOk').checked = S.termsOk;
-  syncIg();
+  $('#ig').value = S.ig; $('#ig2').value = S.ig; $('#photoOk').checked = S.photoOk; $('#termsOk').checked = S.termsOk;
+  $('#note').value = S.note; $$('input[name=contact]').forEach(r => r.checked = r.value === S.contact);
+  syncIg(); syncNote();
   $$('[data-kind=stmt]').forEach(s => {
     const v = S.answers[+s.dataset.q];
     $$('.scale button', s).forEach(b => b.setAttribute('aria-checked', String(+b.dataset.v === v)));
@@ -56,6 +58,12 @@ function paint() {
 function syncIg() {
   const on = S.igshare === 'yes';
   $('#igRow').classList.toggle('off', !on); $('#ig').disabled = !on;
+  const on2 = S.contact === 'yes';
+  $('#igRow2').classList.toggle('off', !on2); $('#ig2').disabled = !on2;
+}
+function syncNote() {
+  const n = [...S.note].length, c = $('#noteCount');
+  c.textContent = `${n}/${NOTE_MAX}`; c.classList.toggle('full', n >= NOTE_MAX);
 }
 
 /* ---------- navigation ---------- */
@@ -68,9 +76,10 @@ function go(i, focus = true) {
   $('#back').hidden = i === 0 || kind === 'done';
   $('#progress').hidden = i === 0 || kind === 'done';
   $('#progress i').style.width = (i / IDX.submit * 100) + '%';
-  $('#next').hidden = !(kind === 'basics' || kind === 'prefs' || (kind === 'stmt' && S.answers[+slides[i].dataset.q] != null));
+  $('#next').hidden = !(kind === 'basics' || kind === 'prefs' || kind === 'note' || (kind === 'stmt' && S.answers[+slides[i].dataset.q] != null));
   $('#film').toggleAttribute('hidden', kind !== 'submit');
   $('#dots').hidden = !(kind === 'basics' || kind === 'prefs');
+  if (focus && kind === 'note' && !S.note) setTimeout(() => $('#note').focus({ preventScroll: true }), 450);
   document.body.className = 'k-' + kind;
   if (focus && kind === 'basics' && !S.name) setTimeout(() => $('#name').focus({ preventScroll: true }), 450);
 }
@@ -90,15 +99,23 @@ const igClean = v => v.trim().replace(/^@+/, '');
 function checkPrefs() {
   if (!S.seeking.length) return ['#seeking', 'pick who you\'d like to be matched with'];
   if (!S.igshare) return ['[name=igshare]', 'can we share your Instagram? pick yes or no'];
-  if (S.igshare === 'yes' && !/^[A-Za-z0-9._]{1,30}$/.test(igClean(S.ig))) return ['#ig', 'add a valid Instagram ID'];
+  if (S.igshare === 'yes' && !igOk(S.ig)) return ['#ig', 'add a valid Instagram ID'];
   if (!S.photoOk) return ['#photoOk', 'please tick the photo consent'];
   if (!S.termsOk) return ['#termsOk', 'please agree to the Terms & Conditions'];
   return null;
 }
+const igOk = v => /^[A-Za-z0-9._]{1,30}$/.test(igClean(v));
+function checkNote() {
+  if (!S.note.trim()) return ['#note', 'write a little note for your match'];
+  if ([...S.note.trim()].length > NOTE_MAX) return ['#note', `keep it under ${NOTE_MAX} characters`];
+  if (!S.contact) return ['[name=contact]', 'can we message you on instagram? pick yes or no'];
+  if (S.contact === 'yes' && !igOk(S.ig)) return ['#ig2', 'add your Instagram ID so we can message you'];
+  return null;
+}
 function fail([sel, msg]) {
   toast(msg);
-  const el = $(sel); const box = el && (el.closest('.opts, .opt, .q, .ig') || el); if (box) shake(box);
-  if (el && el.focus && el.tagName === 'INPUT' && el.type !== 'checkbox' && el.type !== 'radio') el.focus();
+  const el = $(sel); const box = el && (el.closest('.opts, .opt, .q, .ig, .notebox') || el); if (box) shake(box);
+  if (el && el.focus && (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && el.type !== 'checkbox' && el.type !== 'radio'))) el.focus();
 }
 
 function next() {
@@ -106,6 +123,7 @@ function next() {
   if (kind === 'basics') { const e = checkBasics(); if (e) return fail(e); }
   if (kind === 'stmt' && S.answers[+slides[cur].dataset.q] == null) return toast('tap a circle to answer');
   if (kind === 'prefs') { const e = checkPrefs(); if (e) return fail(e); }
+  if (kind === 'note') { const e = checkNote(); if (e) return fail(e); }
   go(cur + 1);
 }
 $$('[data-go=next]').forEach(b => b.addEventListener('click', next));
@@ -120,7 +138,10 @@ $('#age').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventD
 $$('input[name=gender]').forEach(r => r.addEventListener('change', () => { S.gender = r.value; persist(); }));
 $$('input[name=seeking]').forEach(c => c.addEventListener('change', () => { S.seeking = $$('input[name=seeking]:checked').map(x => x.value); persist(); }));
 $$('input[name=igshare]').forEach(r => r.addEventListener('change', () => { S.igshare = r.value; syncIg(); persist(); if (r.value === 'yes') $('#ig').focus(); }));
-$('#ig').addEventListener('input', e => { S.ig = e.target.value; persist(); });
+$('#ig').addEventListener('input', e => { S.ig = e.target.value; $('#ig2').value = S.ig; persist(); });
+$('#ig2').addEventListener('input', e => { S.ig = e.target.value; $('#ig').value = S.ig; persist(); });
+$('#note').addEventListener('input', e => { S.note = e.target.value; syncNote(); persist(); });
+$$('input[name=contact]').forEach(r => r.addEventListener('change', () => { S.contact = r.value; syncIg(); persist(); if (r.value === 'yes' && !igOk(S.ig)) $('#ig2').focus(); }));
 $('#photoOk').addEventListener('change', e => { S.photoOk = e.target.checked; persist(); });
 $('#termsOk').addEventListener('change', e => { S.termsOk = e.target.checked; persist(); });
 
@@ -136,7 +157,7 @@ $$('[data-kind=stmt]').forEach(s => {
 
 document.addEventListener('keydown', e => {
   if (!$('#terms').hidden) { if (e.key === 'Escape') closeTerms(); return; }
-  if (e.target.tagName === 'INPUT') return;
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
   const s = slides[cur];
   if (s.dataset.kind === 'stmt' && /^[1-7]$/.test(e.key)) $(`.scale button[data-v="${e.key}"]`, s).click();
   else if (e.key === 'ArrowLeft' && !$('#back').hidden) go(cur - 1);
@@ -156,13 +177,15 @@ $('#submitBtn').addEventListener('click', async () => {
   const missing = S.answers.findIndex(v => v == null);
   if (missing >= 0) { go(IDX.firstQ + missing); return toast('one more to answer'); }
   const p = checkPrefs(); if (p) { go(IDX.prefs); return fail(p); }
+  const nt = checkNote(); if (nt) { go(IDX.note); return fail(nt); }
   if (!configured()) return toast('registration isn\'t open yet, check back soon');
   const btn = $('#submitBtn'); btn.disabled = true; btn.querySelector('b').textContent = 'sending…';
   try {
     const res = await rpc('register', { p: {
       name: S.name.trim(), age: parseInt(S.age, 10), gender: S.gender, answers: S.answers,
-      seeking: S.seeking, ig_share: S.igshare === 'yes', ig: S.igshare === 'yes' ? igClean(S.ig) : null,
-      photo_ok: S.photoOk, terms_ok: S.termsOk,
+      seeking: S.seeking, ig_share: S.igshare === 'yes', contact_ok: S.contact === 'yes',
+      ig: (S.igshare === 'yes' || S.contact === 'yes') ? igClean(S.ig) : null,
+      note: S.note.trim(), photo_ok: S.photoOk, terms_ok: S.termsOk,
     } });
     const saved = { code: res.code, name: S.name.trim() };
     try { localStorage.setItem(SAVED, JSON.stringify(saved)); localStorage.removeItem(DRAFT); } catch (e) {}
@@ -172,11 +195,26 @@ $('#submitBtn').addEventListener('click', async () => {
   } finally { btn.disabled = false; btn.querySelector('b').textContent = 'submit'; }
 });
 
+// "say hi & get notified": a chat link with their code. Instagram doesn't officially pre-fill
+// the text, so the message is also copied to paste in.
+const hiText = code => `hi strngrs! my code is ${code} ✦`;
 function showDone(saved) {
   $('#doneName').textContent = saved.name.split(/\s+/)[0].toLowerCase();
   $('#doneCode').textContent = saved.code;
+  $('#sayHi').href = 'https://ig.me/m/strngrs.booth?text=' + encodeURIComponent(hiText(saved.code));
+  $('#sayHi').hidden = !!saved.hi; $('#said').hidden = !saved.hi;
   go(IDX.done, false);
 }
+$('#sayHi').addEventListener('click', () => {
+  const saved = JSON.parse(localStorage.getItem(SAVED) || 'null'); if (!saved) return;
+  const t = hiText(saved.code);
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).catch(() => {});
+  toast('message copied, paste it if it isn\'t already there');
+  setTimeout(() => {
+    $('#sayHi').hidden = true; $('#said').hidden = false;
+    try { localStorage.setItem(SAVED, JSON.stringify({ ...saved, hi: true })); } catch (e) {}
+  }, 400);
+});
 
 $('#startOver').addEventListener('click', () => {
   if (!confirm('Start a new questionnaire on this phone?')) return;

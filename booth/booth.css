@@ -108,6 +108,13 @@ h1{font-weight:700;font-size:clamp(28px,3.6vw,48px);text-align:center;margin:0 0
   .revealwrap{flex-direction:column}
   #out{height:52dvh;max-width:90vw}
   .side{width:min(560px,90vw)}
+  /* matched: card + note + wall line + QR is tall, so shrink the strip and tighten the card */
+  .revealwrap:has(#matchCard:not([hidden])){gap:20px;max-height:calc(100dvh - 32px);overflow-y:auto;padding:4px 0}
+  .revealwrap:has(#matchCard:not([hidden])) #out{height:30dvh;flex:none}
+  .revealwrap:has(#matchCard:not([hidden])) .side{gap:12px}
+  .revealwrap:has(#matchCard:not([hidden])) .match{padding:22px 26px 20px}
+  .revealwrap:has(#matchCard:not([hidden])) .mname{font-size:44px}
+  .revealwrap:has(#matchCard:not([hidden])) .score{font-size:32px}
 }
 
 /* error */
@@ -313,3 +320,45 @@ html,body{background:#070505}
 .mouth{box-shadow:inset 0 6px 10px #000,0 0 0 5px #2b1a12,0 0 0 7px #0f0906,0 14px 30px #0008}
 .display .sample{position:relative;display:flex;flex-direction:column}
 .display .sample b{position:absolute;left:0;right:0;text-align:center}
+
+/* ---------- mode choice: two aged paper cards in the dark room ---------- */
+#mode{gap:30px}
+.mtitle{margin:0;font:700 clamp(20px,2.6vw,30px) "Courier Prime",monospace;letter-spacing:.06em;color:#efe3c8;text-transform:lowercase}
+.modes{display:flex;gap:clamp(18px,3vw,40px);flex-wrap:wrap;justify-content:center}
+.mode{position:relative;width:clamp(240px,30vw,340px);min-height:clamp(220px,28vh,300px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:34px 26px;
+  background-color:#ece2cb;background-image:var(--paper);color:#3b2d22;text-align:center;box-shadow:0 18px 40px rgba(0,0,0,.6),inset 0 0 0 1px rgba(60,40,20,.15);transition:transform .25s var(--ease),box-shadow .25s var(--ease)}
+.mode:nth-child(1){transform:rotate(-1.6deg)}
+.mode:nth-child(2){transform:rotate(1.4deg)}
+.mode:active{transform:scale(.97)!important;box-shadow:0 8px 20px rgba(0,0,0,.6)}
+.mode:focus-visible{outline:2px dashed #efe3c8;outline-offset:6px}
+.mode .mk{font:700 13px "Courier Prime",monospace;letter-spacing:.18em;text-transform:uppercase;color:var(--maroon)}
+.mode b{font-weight:800;font-size:clamp(26px,3vw,36px);line-height:1.05;color:var(--maroon)}
+.mode small{font-size:15px;font-weight:600;opacity:.8}
+.mode .star{top:14px;right:16px;width:46px}
+#mode.on .mode{animation:rise .6s cubic-bezier(.2,.9,.3,1.1) both}
+#mode.on .mode:nth-child(2){animation-delay:.08s}
+
+/* ---------- reveal additions ---------- */
+.letter{margin:14px 0 0;padding:14px 16px 12px;text-align:left;background-color:#f4ecd6;background-image:var(--paper);box-shadow:0 2px 6px rgba(60,40,20,.25);transform:rotate(-.6deg)}
+.letter[hidden],.wall[hidden],.getnote[hidden],.nextq[hidden],.nextq .thanks[hidden]{display:none}
+.letter .from{margin:0 0 6px;font:700 12px "Courier Prime",monospace;letter-spacing:.14em;text-transform:uppercase;color:var(--maroon);opacity:.75}
+.letter .txt{margin:0;font:700 17px/1.45 "Courier Prime",monospace;color:#3b2d22;max-height:7.4em;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+.wall{margin:0;font-size:17px;line-height:1.45;color:#efe3c8}
+.wall b{color:#fff6dc}
+.getnote{display:flex;align-items:center;gap:14px;color:#efe3c8;font-size:14px;line-height:1.4}
+.getnote p{margin:0}
+.qr{flex:none;background:#fff;padding:4px;border-radius:4px;line-height:0}
+.getnote .qr svg{width:96px;height:96px}
+.nextq{padding:30px 28px 26px;text-align:center;color:var(--maroon)}
+.nextq .q{margin:0 0 16px;font-weight:800;font-size:22px;line-height:1.25}
+.nextq .yn{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+.nextq .pill{font-size:20px;min-height:56px}
+.nextq button[disabled]{opacity:.5}
+.nextq .thanks{margin:14px 0 0;font-weight:700;font-size:16px}
+#matchCard[hidden]{display:none}
+
+/* settings: camera name + notify page QR */
+#camName{font-weight:600;opacity:.75}
+.inl.notify{align-items:center;gap:14px}
+.inl.notify .qr svg{width:110px;height:110px}
+.inl.notify .ghost{display:inline-flex;align-items:center;text-decoration:none}

@@ -1,8 +1,8 @@
 // Fill these in after creating the Supabase project (see README.md → "Supabase").
 // The anon key is safe to publish: the database only lets it call register() and the
 // booth functions, and the booth functions also require the secret booth key.
-export const SUPABASE_URL = 'https://YOUR-PROJECT-REF.supabase.co';
-export const SUPABASE_ANON_KEY = 'YOUR-ANON-KEY';
+export const SUPABASE_URL = 'https://mtpbzyqlgbzukmslzman.supabase.co';
+export const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im10cGJ6eXFsZ2J6dWttc2x6bWFuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc5MzUwOTIsImV4cCI6MjExMzUxMTA5Mn0.D9ttBQiNvt2OJUOSlfaU7wozM4toVI7IL20IgXZA_u0';
 
 export const configured = () => !SUPABASE_URL.includes('YOUR-PROJECT') && !SUPABASE_ANON_KEY.startsWith('YOUR-');
 

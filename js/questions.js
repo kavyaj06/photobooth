@@ -1,4 +1,5 @@
-// STRNGRS questionnaire: wording and order copied exactly from the Canva deck (slides 3–27).
+// STRNGRS questionnaire: wording and order from the Canva deck (slides 3–27); #22 corrected 2026-12-24
+// (the deck repeated #21 there).
 // Answers are stored as 1..7 where 1 = "strongly agree" (left) and 7 = "strongly disagree" (right).
 // Scoring weights live in supabase/migrations (function strngrs_compat) so there is one source of truth.
 export const STATEMENTS = [
@@ -23,7 +24,7 @@ export const STATEMENTS = [
   "I appreciate people who remember small details about me.",
   "I prefer letting relationships develop naturally rather than defining them too early.",
   "Discussing our individual ambitions is important to me in a relationship.",
-  "Discussing our individual ambitions is important to me in a relationship.", // duplicate in the deck (slide 24); ignored by scoring
+  "Different interests don't prevent two people from being deeply compatible.",
   "I struggle to connect with someone whose commitment expectations differ from mine.",
   "I prefer resolving disagreements rather than pretending nothing happened.",
   "I prefer someone who challenges my perspectives over someone who always agrees with me.",

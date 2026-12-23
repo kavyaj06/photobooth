@@ -51,6 +51,16 @@
   .err{color:#ffb3a8;font-size:14px;min-height:1.4em}
   #toast{position:fixed;left:50%;bottom:max(24px,env(safe-area-inset-bottom));transform:translate(-50%,30px);opacity:0;background:var(--cream);color:#2a0a0b;padding:12px 20px;border-radius:999px;font-weight:700;font-size:15px;transition:.3s var(--ease);pointer-events:none;max-width:90vw;text-align:center}
   #toast.on{opacity:1;transform:translate(-50%,0)}
+  .find{background:#1a1210;border:1px solid #3b2d22;border-radius:14px;padding:12px 14px 6px;margin:0 0 20px}
+  .find label{display:block;font-weight:700;font-size:14px;opacity:.85;margin:0 0 8px}
+  .find input{width:100%;min-height:48px;border-radius:10px;border:2px solid var(--gold);background:#0b0807;color:var(--cream);padding:0 14px;font-size:17px}
+  .hits{list-style:none;margin:8px 0 0;padding:0}
+  .hits li{display:flex;align-items:baseline;gap:10px;padding:10px 2px;border-top:1px solid #2a1f1a;font-size:16px}
+  .hits li:first-child{border-top:0}
+  .hits .nm{font-weight:700}
+  .hits .sm{opacity:.6;font-size:13px}
+  .hits .cd{margin-left:auto;font:700 24px "Courier Prime",monospace;letter-spacing:.18em;color:var(--gold)}
+  .hits .none{opacity:.6;font-size:14px}
   [hidden]{display:none!important}
 </style>
 </head>
@@ -66,6 +76,11 @@
 </form>
 
 <main id="app" hidden>
+  <section class="find">
+    <label for="findQ">lost code? find a guest by name or instagram</label>
+    <input id="findQ" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="e.g. priya">
+    <ul class="hits" id="hits" aria-live="polite"></ul>
+  </section>
   <div id="pending"></div>
   <p class="empty" id="empty" hidden>nothing to send right now ✦<br>this page checks every 10 seconds.</p>
   <details id="sentBox" hidden><summary>sent (<span id="sentN">0</span>)</summary><div class="sent" id="sent"></div></details>
@@ -142,6 +157,23 @@ document.addEventListener('click', async e => {
   b.disabled = true;
   try { await rpc('booth_notify_done', { p_key: key, p_id: id, p_done: b.dataset.act === 'done' }); await refresh(); }
   catch (err) { toast('couldn\'t save that, try again'); b.disabled = false; }
+});
+
+// "find a code": name or instagram → booth code (at most 5 results, needs 2+ letters)
+let findT = null, findN = 0;
+$('#findQ').addEventListener('input', () => {
+  clearTimeout(findT);
+  const q = $('#findQ').value.trim();
+  if (q.replace(/^@/, '').length < 2) { $('#hits').innerHTML = ''; return; }
+  findT = setTimeout(async () => {
+    const n = ++findN; let rows;
+    try { rows = await rpc('booth_find', { p_key: key, p_q: q }); }
+    catch (e) { if (n === findN) $('#hits').innerHTML = '<li class="none">couldn\'t search, check the connection</li>'; return; }
+    if (n !== findN) return;
+    $('#hits').innerHTML = rows.length ? rows.map(g => `<li><span class="nm">${esc(low(g.first))}${g.initial ? ' ' + esc(low(g.initial)) + '.' : ''}</span>
+      <span class="sm">${esc(g.age)}${g.ig ? ' · @' + esc(g.ig) : ''}</span><span class="cd">${esc(g.code)}</span></li>`).join('')
+      : '<li class="none">nobody by that name. check the spelling, or they may not have submitted</li>';
+  }, 300);
 });
 
 function showKey(err) {

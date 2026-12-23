@@ -6,7 +6,8 @@
     "start": "node --env-file=.env agent.mjs",
     "pair": "node --env-file=.env pair.mjs",
     "export": "node --env-file=.env export.mjs",
-    "report": "node --env-file=.env report.mjs"
+    "report": "node --env-file=.env report.mjs",
+    "backup": "node --env-file=.env --no-warnings backup.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.45.0"

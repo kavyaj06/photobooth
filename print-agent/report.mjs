@@ -7,13 +7,26 @@ const { SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY } = process.env;
 if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) { console.error('Missing SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY in .env'); process.exit(1); }
 const db = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } });
 
-const { data: guests, error } = await db.from('guests').select('code,name,gender,seeking,answers,note').order('created_at');
+const { data: guests, error } = await db.from('guests').select('code,name,gender,seeking,answers,note,price').order('created_at');
 if (error) { console.error(error.message); process.exit(1); }
 // test run: the questionnaire's suggestion box is stored in the note column
 function feedback() {
   const fb = guests.filter(g => g.note && g.note !== '(no feedback)');
   console.log(`FEEDBACK (${fb.length} of ${guests.length})`);
   for (const g of fb) console.log(`  ${g.name.split(/\s+/)[0].toLowerCase()}: ${g.note.replace(/\s+/g, ' ')}`);
+  console.log('');
+  // test run: "what would you pay to experience strngrs in person?" (₹150–₹550)
+  const ps = guests.map(g => g.price).filter(v => v != null).sort((a, b) => a - b);
+  console.log(`PRICE (${ps.length} of ${guests.length} answered)`);
+  if (ps.length) {
+    const avg = Math.round(ps.reduce((a, b) => a + b, 0) / ps.length);
+    const med = ps.length % 2 ? ps[ps.length >> 1] : Math.round((ps[ps.length / 2 - 1] + ps[ps.length / 2]) / 2);
+    console.log(`  average ₹${avg} · median ₹${med} · lowest ₹${ps[0]} · highest ₹${ps.at(-1)}`);
+    for (let lo = 150; lo <= 550; lo += 100) {
+      const hi = lo === 550 ? 550 : lo + 99, n = ps.filter(v => v >= lo && v <= hi).length;
+      console.log(`  ₹${lo}${lo === 550 ? '    ' : '–' + hi}  ${'█'.repeat(n)} ${n}`);
+    }
+  }
   console.log('');
 }
 if (guests.length < 2) { console.log(`${guests.length} guest(s) so far, need at least 2 to pair.\n`); feedback(); process.exit(0); }

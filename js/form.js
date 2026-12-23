@@ -33,7 +33,8 @@ $('#gender').innerHTML = GENDERS.map(g => `<label class="opt"><input type="radio
 $('#seeking').innerHTML = SEEKING.map(g => `<label class="opt"><input type="checkbox" name="seeking" value="${g}"><span class="box"></span><span class="lbl">${g}</span></label>`).join('');
 
 const slides = $$('.slide');
-const IDX = { basics: 1, firstQ: 2, prefs: 2 + STATEMENTS.length, note: 3 + STATEMENTS.length, submit: 4 + STATEMENTS.length, done: 5 + STATEMENTS.length };
+const at = k => slides.findIndex(s => s.dataset.kind === k);
+const IDX = { basics: at('basics'), firstQ: at('stmt'), prefs: at('prefs'), note: at('note'), price: at('price'), submit: at('submit'), done: at('done') };
 const NOTE_MAX = 280;
 shapeCards();
 
@@ -42,7 +43,7 @@ const DOTS = [[9, 8, 22], [97, 17, 20], [3, 47, 16], [92, 35, 18], [4, 78, 20], 
 $('#dots').innerHTML = DOTS.map(([x, y, s]) => `<i style="left:${x}%;top:${y}%;--s:${s}px"></i>`).join('');
 
 /* ---------- state ---------- */
-let S = { name: '', age: '', gender: '', answers: Array(STATEMENTS.length).fill(null), seeking: [], igshare: '', ig: '', photoOk: false, termsOk: false, note: '', igNote: '', feedback: '' };
+let S = { name: '', age: '', gender: '', answers: Array(STATEMENTS.length).fill(null), seeking: [], igshare: '', ig: '', photoOk: false, termsOk: false, note: '', igNote: '', feedback: '', price: null };
 try { const d = JSON.parse(localStorage.getItem(DRAFT) || 'null'); if (d && Array.isArray(d.answers) && d.answers.length === STATEMENTS.length) S = { ...S, ...d }; } catch (e) {}
 const persist = () => { try { localStorage.setItem(DRAFT, JSON.stringify(S)); } catch (e) {} };
 
@@ -55,6 +56,7 @@ function paint() {
   if ($('#igNote')) $('#igNote').value = S.igNote;
   if ($('#note')) $('#note').value = S.note;
   if ($('#feedback')) $('#feedback').value = S.feedback;
+  syncPrice();
   syncIg(); syncNote();
   $$('[data-kind=stmt]').forEach(s => {
     const v = S.answers[+s.dataset.q];
@@ -66,6 +68,15 @@ function syncIg() {
   $('#igRow').classList.toggle('off', !on); $('#ig').disabled = !on;
   // the note page asks (optionally) only if they didn't already give it on the prefs page
   if ($('#igNoteBox')) $('#igNoteBox').hidden = on;
+}
+// test run price slider: looks unset ("₹ —") until they move it
+function syncPrice() {
+  const el = $('#price'); if (!el) return;
+  const on = S.price != null;
+  if (on) el.value = S.price;
+  el.classList.toggle('unset', !on);
+  el.setAttribute('aria-valuetext', on ? `₹${S.price}` : 'not picked yet');
+  $('#priceVal').textContent = on ? `₹${S.price}` : '₹ —';
 }
 function syncNote() {
   const n = [...(TEST_RUN ? S.feedback : S.note)].length, c = $(TEST_RUN ? '#feedbackCount' : '#noteCount');
@@ -83,7 +94,7 @@ function go(i, focus = true) {
   $('#back').hidden = i === 0 || kind === 'done';
   $('#progress').hidden = i === 0 || kind === 'done';
   $('#progress i').style.width = (i / IDX.submit * 100) + '%';
-  $('#next').hidden = !(kind === 'basics' || kind === 'prefs' || kind === 'note' || (kind === 'stmt' && S.answers[+slides[i].dataset.q] != null));
+  $('#next').hidden = !(kind === 'basics' || kind === 'prefs' || kind === 'note' || kind === 'price' || (kind === 'stmt' && S.answers[+slides[i].dataset.q] != null));
   $('#film').toggleAttribute('hidden', kind !== 'submit');
   $('#dots').hidden = !(kind === 'basics' || kind === 'prefs');
   if (focus && kind === 'note' && !(TEST_RUN ? S.feedback : S.note)) setTimeout(() => $(TEST_RUN ? '#feedback' : '#note').focus({ preventScroll: true }), 450);
@@ -119,9 +130,10 @@ function checkNote() {
   if (S.igshare !== 'yes' && S.igNote.trim() && !igOk(S.igNote)) return ['#igNote', 'that Instagram ID doesn\'t look right (or leave it empty)'];
   return null;
 }
+const checkPrice = () => (TEST_RUN && IDX.price >= 0 && S.price == null) ? ['#price', 'move the slider to pick a price'] : null;
 function fail([sel, msg]) {
   toast(msg);
-  const el = $(sel); const box = el && (el.closest('.opts, .opt, .q, .ig, .notebox') || el); if (box) shake(box);
+  const el = $(sel); const box = el && (el.closest('.opts, .opt, .q, .ig, .notebox, .prange') || el); if (box) shake(box);
   if (el && el.focus && (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && el.type !== 'checkbox' && el.type !== 'radio'))) el.focus();
 }
 
@@ -131,6 +143,7 @@ function next() {
   if (kind === 'stmt' && S.answers[+slides[cur].dataset.q] == null) return toast('tap a circle to answer');
   if (kind === 'prefs') { const e = checkPrefs(); if (e) return fail(e); }
   if (kind === 'note') { const e = checkNote(); if (e) return fail(e); }
+  if (kind === 'price') { const e = checkPrice(); if (e) return fail(e); }
   go(cur + 1);
 }
 $$('[data-go=next]').forEach(b => b.addEventListener('click', next));
@@ -149,6 +162,9 @@ $('#ig').addEventListener('input', e => { S.ig = e.target.value; persist(); });
 $('#igNote')?.addEventListener('input', e => { S.igNote = e.target.value; persist(); });
 $('#note')?.addEventListener('input', e => { S.note = e.target.value; syncNote(); persist(); });
 $('#feedback')?.addEventListener('input', e => { S.feedback = e.target.value; syncNote(); persist(); });
+$('#price')?.addEventListener('input', e => { S.price = +e.target.value; syncPrice(); persist(); });
+// a tap on the thumb without dragging still counts as picking the shown value
+['change', 'pointerup'].forEach(ev => $('#price')?.addEventListener(ev, e => { S.price = +e.target.value; syncPrice(); persist(); }));
 $('#photoOk').addEventListener('change', e => { S.photoOk = e.target.checked; persist(); });
 $('#termsOk').addEventListener('change', e => { S.termsOk = e.target.checked; persist(); });
 
@@ -185,6 +201,7 @@ $('#submitBtn').addEventListener('click', async () => {
   if (missing >= 0) { go(IDX.firstQ + missing); return toast('one more to answer'); }
   const p = checkPrefs(); if (p) { go(IDX.prefs); return fail(p); }
   const nt = checkNote(); if (nt) { go(IDX.note); return fail(nt); }
+  const pc = checkPrice(); if (pc) { go(IDX.price); return fail(pc); }
   if (!configured()) return toast('registration isn\'t open yet, check back soon');
   const btn = $('#submitBtn'); btn.disabled = true; btn.querySelector('b').textContent = 'sending…';
   try {
@@ -194,7 +211,8 @@ $('#submitBtn').addEventListener('click', async () => {
       // shared → shown to the match; note-page ID → only for staff messages
       ig: S.igshare === 'yes' ? igClean(S.ig) : (!TEST_RUN && S.igNote.trim() ? igClean(S.igNote) : null),
       // test run: the suggestion goes in the note column (required, 1–280); test rows are wiped before the event
-      note: TEST_RUN ? (S.feedback.trim() || '(no feedback)') : S.note.trim(), photo_ok: S.photoOk, terms_ok: S.termsOk,
+      note: TEST_RUN ? (S.feedback.trim() || '(no feedback)') : S.note.trim(),
+      price: TEST_RUN ? S.price : null, photo_ok: S.photoOk, terms_ok: S.termsOk,
     } });
     const saved = { code: res.code, name: S.name.trim() };
     try { localStorage.setItem(SAVED, JSON.stringify(saved)); localStorage.removeItem(DRAFT); } catch (e) {}
